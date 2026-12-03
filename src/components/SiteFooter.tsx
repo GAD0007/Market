@@ -36,6 +36,7 @@ export function SiteFooter({
             <button type="button" onClick={() => onNavigate('storefront', 'top')} className={linkClass}>Home</button>
             <button type="button" onClick={() => onNavigate('storefront', 'catalog')} className={linkClass}>Market Catalog</button>
             <button type="button" onClick={() => onNavigate('storefront', 'cameras')} className={linkClass}>Live Markets</button>
+            <button type="button" onClick={() => onNavigate('videos')} className={linkClass}>Market Videos</button>
             <button type="button" onClick={onOpenBag} className={linkClass}>Market Bag</button>
           </FooterGroup>
 

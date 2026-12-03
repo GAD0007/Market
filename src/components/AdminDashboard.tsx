@@ -3,14 +3,23 @@ import {
   Bike,
   Camera,
   Check,
+  Clock,
+  Copy,
+  Eye,
+  EyeOff,
+  Film,
+  MapPin,
   MessageCircle,
   Package,
+  Pencil,
+  Phone,
   Plug,
   Plus,
   Shield,
   Trash2,
   Users,
   Video,
+  X,
 } from 'lucide-react';
 import { User } from '../lib/auth';
 import {
@@ -28,10 +37,13 @@ import {
   CustomSpottedItem,
   FirestoreMarketOrder,
   MarketShopper,
+  MarketVideo,
   OrderStatus,
   VideoCallDoc,
   adminUpdateOrderDispatch,
   createCameraSession,
+  createMarketVideo,
+  deleteMarketVideo,
   deleteShopper,
   grantAdminRole,
   revokeAdminRole,
@@ -43,11 +55,18 @@ import {
   subscribeAdminVideoCalls,
   subscribeAllOrdersAdmin,
   subscribeCameraSessions,
+  subscribeMarketVideos,
   subscribeShoppers,
   updateCameraSession,
+  updateMarketVideo,
   upsertAdminConnector,
   upsertShopper,
 } from '../lib/marketFirestore';
+import {
+  extractYouTubeId,
+  getYouTubeEmbedUrl,
+  getYouTubeThumbnailUrl,
+} from '../lib/youtube';
 
 interface AdminDashboardProps {
   user: User | null;
@@ -70,12 +89,13 @@ export function AdminDashboard({
   onOpenLogin,
   onOpenShopperCameraModal,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<'dispatch' | 'cameras' | 'connectors' | 'roles'>(
+  const [activeTab, setActiveTab] = useState<'dispatch' | 'cameras' | 'videos' | 'connectors' | 'roles'>(
     'dispatch'
   );
   const [orders, setOrders] = useState<FirestoreMarketOrder[]>([]);
   const [shoppers, setShoppers] = useState<MarketShopper[]>([]);
   const [cameraSessions, setCameraSessions] = useState<CameraSession[]>([]);
+  const [marketVideos, setMarketVideos] = useState<MarketVideo[]>([]);
   const [videoCalls, setVideoCalls] = useState<VideoCallDoc[]>([]);
   const [connectors, setConnectors] = useState<AdminConnector[]>([]);
   const [adminGrants, setAdminGrants] = useState<AdminGrant[]>([]);
@@ -116,6 +136,25 @@ export function AdminDashboard({
   const [grantUid, setGrantUid] = useState('');
   const [grantEmail, setGrantEmail] = useState('');
 
+  // Market Videos manager form & edit state
+  const [videoMarketId, setVideoMarketId] = useState(ABUJA_MARKET_HUBS[0].id);
+  const [videoTitle, setVideoTitle] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [videoDescription, setVideoDescription] = useState('');
+  const [videoFormError, setVideoFormError] = useState<string | null>(null);
+  const [videoSaving, setVideoSaving] = useState(false);
+
+  const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
+  const [editVideoMarketId, setEditVideoMarketId] = useState(ABUJA_MARKET_HUBS[0].id);
+  const [editVideoTitle, setEditVideoTitle] = useState('');
+  const [editVideoUrl, setEditVideoUrl] = useState('');
+  const [editVideoDescription, setEditVideoDescription] = useState('');
+  const [editVideoError, setEditVideoError] = useState<string | null>(null);
+
+  // Selected order for Order Details modal
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+
   useEffect(() => {
     if (!user || !isAdmin) return;
 
@@ -130,6 +169,7 @@ export function AdminDashboard({
       }
     });
     const unsubCameras = subscribeCameraSessions(setCameraSessions);
+    const unsubVideos = subscribeMarketVideos(setMarketVideos);
     const unsubCalls = subscribeAdminVideoCalls(setVideoCalls);
     const unsubConnectors = subscribeAdminConnectors(setConnectors);
     const unsubAdmins = subscribeAdminGrants(setAdminGrants);
@@ -138,6 +178,7 @@ export function AdminDashboard({
       unsubOrders();
       unsubShoppers();
       unsubCameras();
+      unsubVideos();
       unsubCalls();
       unsubConnectors();
       unsubAdmins();
@@ -148,6 +189,60 @@ export function AdminDashboard({
     if (orderFilter === 'all') return orders;
     return orders.filter((o) => o.status === orderFilter);
   }, [orders, orderFilter]);
+
+  const selectedOrder = useMemo(
+    () => (selectedOrderId ? orders.find((o) => o.id === selectedOrderId) || null : null),
+    [orders, selectedOrderId]
+  );
+
+  useEffect(() => {
+    if (!selectedOrderId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedOrderId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedOrderId]);
+
+  function buildOrderWhatsAppHref(order: FirestoreMarketOrder) {
+    const phoneDigits = order.phone.replace(/[^0-9]/g, '').replace(/^0/, '234');
+    const shopperLabel = order.assignedShopperName || 'Unassigned (Apo Desk)';
+    return `https://wa.me/${phoneDigits}?text=${encodeURIComponent(
+      `Hello ${order.customerName}, your MarketMadeEasyAbj Order #${order.orderCode} is currently "${order.status.replace(/_/g, ' ')}" with ${shopperLabel} on ${order.assignedBike}.`
+    )}`;
+  }
+
+  async function handleCopyOrderSummary(order: FirestoreMarketOrder) {
+    const itemLines = order.items.map((item) => {
+      const unitTotal = item.priceNgn > 0 ? formatNaira(item.priceNgn * item.quantity) : 'Market Price';
+      const customTag = item.isCustom ? ' [Custom]' : '';
+      const detailLine = item.details ? `\n   Details: ${item.details}` : '';
+      return `- ${item.quantity}x ${item.name} (${item.unit})${customTag} — ${unitTotal}${detailLine}`;
+    });
+    const text = [
+      `Order #${order.orderCode} — ${order.customerName} (${order.phone})`,
+      `District: ${order.districtName} · ${order.assignedBike}`,
+      `Address: ${order.address}`,
+      `Schedule: ${order.scheduleType} (${order.scheduleSlot})`,
+      `Shopper: ${order.assignedShopperName || 'Unassigned (Apo Desk)'}`,
+      '',
+      'Items:',
+      ...itemLines,
+      '',
+      ...(order.notes ? [`Customer Notes: ${order.notes}`, ''] : []),
+      `Subtotal: ${formatNaira(order.subtotalNgn)}`,
+      `Service Charge: ${formatNaira(order.serviceChargeNgn)}`,
+      `Total: ${formatNaira(order.totalNgn)}`,
+    ].join('\n');
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedOrderId(order.id);
+      setTimeout(() => setCopiedOrderId((prev) => (prev === order.id ? null : prev)), 2500);
+    } catch {
+      setCopiedOrderId(null);
+    }
+  }
 
   const orderStats = useMemo(() => {
     const active = orders.filter(
@@ -387,6 +482,76 @@ export function AdminDashboard({
     setGrantEmail('');
   }
 
+  async function handleCreateMarketVideo(e: FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    setVideoFormError(null);
+
+    const parsedId = extractYouTubeId(videoUrl);
+    if (!parsedId) {
+      setVideoFormError('Paste a valid YouTube video, Shorts, or live link.');
+      return;
+    }
+
+    const hub = ABUJA_MARKET_HUBS.find((h) => h.id === videoMarketId) || ABUJA_MARKET_HUBS[0];
+    setVideoSaving(true);
+    try {
+      await createMarketVideo(user.uid, {
+        marketId: hub.id,
+        marketName: hub.name,
+        title: videoTitle.trim() || `${hub.name} Stall Check`,
+        description: videoDescription.trim(),
+        youtubeUrl: videoUrl.trim(),
+        youtubeId: parsedId,
+        isActive: true,
+      });
+      setVideoTitle('');
+      setVideoUrl('');
+      setVideoDescription('');
+    } catch (err) {
+      setVideoFormError(err instanceof Error ? err.message : 'Failed to save video.');
+    } finally {
+      setVideoSaving(false);
+    }
+  }
+
+  function startEditMarketVideo(video: MarketVideo) {
+    setEditingVideoId(video.id);
+    setEditVideoMarketId(video.marketId);
+    setEditVideoTitle(video.title);
+    setEditVideoUrl(video.youtubeUrl);
+    setEditVideoDescription(video.description || '');
+    setEditVideoError(null);
+  }
+
+  async function handleSaveMarketVideoEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editingVideoId) return;
+    setEditVideoError(null);
+
+    const parsedId = extractYouTubeId(editVideoUrl);
+    if (!parsedId) {
+      setEditVideoError('Paste a valid YouTube video, Shorts, or live link.');
+      return;
+    }
+
+    const hub = ABUJA_MARKET_HUBS.find((h) => h.id === editVideoMarketId) || ABUJA_MARKET_HUBS[0];
+    try {
+      await updateMarketVideo(editingVideoId, {
+        marketId: hub.id,
+        marketName: hub.name,
+        title: editVideoTitle.trim() || `${hub.name} Stall Check`,
+        description: editVideoDescription.trim(),
+        youtubeUrl: editVideoUrl.trim(),
+        youtubeId: parsedId,
+      });
+      setEditingVideoId(null);
+    } catch (err) {
+      setEditVideoError(err instanceof Error ? err.message : 'Failed to update video.');
+    }
+  }
+
+  const previewNewVideoId = extractYouTubeId(videoUrl);
   const liveSessions = cameraSessions.filter((s) => s.status === 'live');
   const ringingCalls = videoCalls.filter((c) => c.status === 'ringing' || c.status === 'active');
 
@@ -411,6 +576,7 @@ export function AdminDashboard({
                 label: `Shoppers & Cameras (${ringingCalls.length > 0 ? `${ringingCalls.length} Call` : liveSessions.length})`,
                 icon: Video,
               },
+              { id: 'videos', label: `Market Videos (${marketVideos.length})`, icon: Film },
               { id: 'connectors', label: `Connectors (${connectors.length})`, icon: Plug },
               { id: 'roles', label: 'Users & Roles', icon: Users },
             ] as const
@@ -520,13 +686,27 @@ export function AdminDashboard({
                   </thead>
                   <tbody className="divide-y divide-[#E7E5E4]">
                     {filteredOrders.map((order) => (
-                      <tr key={order.id} className="hover:bg-[#FAFAF8]">
+                      <tr
+                        key={order.id}
+                        onClick={(event) => {
+                          if ((event.target as HTMLElement).closest('button, a, select, input')) {
+                            return;
+                          }
+                          setSelectedOrderId(order.id);
+                        }}
+                        className="cursor-pointer hover:bg-[#FAFAF8]"
+                      >
                         <td className="px-4 py-3.5">
-                          <p className="font-mono font-semibold text-[#14221B]">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderId(order.id)}
+                            className="text-left font-mono font-semibold text-[#14221B] underline-offset-2 hover:text-[#DC2626] hover:underline"
+                          >
                             #{order.orderCode} · {order.customerName}
-                          </p>
+                          </button>
                           <p className="text-[#71717A]">
-                            {order.phone} · {order.items.length} items
+                            {order.phone} · {order.items.length}{' '}
+                            {order.items.length === 1 ? 'item' : 'items'}
                           </p>
                         </td>
                         <td className="px-4 py-3.5">
@@ -598,17 +778,25 @@ export function AdminDashboard({
                           <p className="font-mono font-semibold tabular-nums text-[#14221B]">
                             {formatNaira(order.totalNgn)}
                           </p>
-                          <a
-                            href={`https://wa.me/${order.phone.replace(/[^0-9]/g, '').replace(/^0/, '234')}?text=${encodeURIComponent(
-                              `Hello ${order.customerName}, your MarketMadeEasyAbj Order #${order.orderCode} is currently "${order.status.replace(/_/g, ' ')}" with ${order.assignedShopperName} on ${order.assignedBike}.`
-                            )}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#DC2626] hover:underline"
-                          >
-                            <MessageCircle className="h-3 w-3" aria-hidden="true" />
-                            <span>Notify</span>
-                          </a>
+                          <div className="mt-1 flex items-center justify-end gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrderId(order.id)}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#E7E5E4] bg-white px-2 py-1 text-[11px] font-semibold text-[#14221B] hover:border-[#14221B]"
+                            >
+                              <Eye className="h-3 w-3" aria-hidden="true" />
+                              <span>View Order</span>
+                            </button>
+                            <a
+                              href={buildOrderWhatsAppHref(order)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#DC2626] hover:underline"
+                            >
+                              <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                              <span>Notify</span>
+                            </a>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1296,6 +1484,564 @@ export function AdminDashboard({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* TAB: MARKET VIDEOS */}
+      {activeTab === 'videos' && (
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <form
+            onSubmit={handleCreateMarketVideo}
+            className="rounded-xl border border-[#E7E5E4] bg-white p-6 lg:col-span-5"
+          >
+            <h2 className="font-display text-lg font-bold text-[#14221B]">
+              Add YouTube Market Video
+            </h2>
+            <p className="mt-1 text-xs text-[#52525B]">
+              Paste any YouTube link (watch, youtu.be, Shorts, or live). Videos publish
+              immediately to the Request Stall Check page.
+            </p>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-[#52525B]">Abuja Market</label>
+                <select
+                  value={videoMarketId}
+                  onChange={(e) => setVideoMarketId(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[#D6D3D1] px-3 py-2 text-xs"
+                >
+                  {ABUJA_MARKET_HUBS.map((hub) => (
+                    <option key={hub.id} value={hub.id}>
+                      {hub.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#52525B]">Video Title</label>
+                <input
+                  type="text"
+                  required
+                  value={videoTitle}
+                  onChange={(e) => setVideoTitle(e.target.value)}
+                  placeholder="e.g. Fresh Tomato & Yam Check at Apo"
+                  className="mt-1 w-full rounded-lg border border-[#D6D3D1] px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#52525B]">YouTube Link</label>
+                <input
+                  type="url"
+                  required
+                  value={videoUrl}
+                  onChange={(e) => {
+                    setVideoUrl(e.target.value);
+                    if (videoFormError) setVideoFormError(null);
+                  }}
+                  placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                  className="mt-1 w-full rounded-lg border border-[#D6D3D1] px-3 py-2 font-mono text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#52525B]">
+                  Description <span className="text-[#71717A]">(optional)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={videoDescription}
+                  onChange={(e) => setVideoDescription(e.target.value)}
+                  placeholder="e.g. Morning produce prices and stall quality update"
+                  className="mt-1 w-full resize-none rounded-lg border border-[#D6D3D1] px-3 py-2 text-xs"
+                />
+              </div>
+
+              {previewNewVideoId && (
+                <div className="overflow-hidden rounded-lg border border-[#E7E5E4] bg-[#FAFAF8] p-2">
+                  <p className="mb-1.5 text-[11px] font-semibold text-[#15803D]">
+                    Valid YouTube ID detected ({previewNewVideoId})
+                  </p>
+                  <div className="aspect-video overflow-hidden rounded-md bg-black">
+                    <iframe
+                      src={getYouTubeEmbedUrl(previewNewVideoId)}
+                      title="YouTube preview"
+                      className="h-full w-full border-0"
+                      allowFullScreen
+                    />
+                  </div>
+                </div>
+              )}
+
+              {videoFormError && (
+                <p className="rounded-lg border border-[#DC2626]/30 bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#DC2626]">
+                  {videoFormError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={videoSaving}
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#DC2626] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B91C1C] disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {videoSaving ? 'Saving Video...' : 'Publish Market Video'}
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-4 lg:col-span-7">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-[#14221B]">
+                Published &amp; Saved Market Videos ({marketVideos.length})
+              </h2>
+            </div>
+
+            {marketVideos.length === 0 ? (
+              <div className="rounded-xl border border-[#E7E5E4] bg-white p-8 text-center text-xs text-[#52525B]">
+                No YouTube videos added yet. Paste a YouTube link on the left to add your first
+                market video.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {marketVideos.map((video) => {
+                  const isEditing = editingVideoId === video.id;
+                  return (
+                    <div
+                      key={video.id}
+                      className="rounded-xl border border-[#E7E5E4] bg-white p-4"
+                    >
+                      {isEditing ? (
+                        <form onSubmit={handleSaveMarketVideoEdit} className="space-y-3">
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className="block text-xs font-medium text-[#52525B]">
+                                Market
+                              </label>
+                              <select
+                                value={editVideoMarketId}
+                                onChange={(e) => setEditVideoMarketId(e.target.value)}
+                                className="mt-1 w-full rounded-lg border border-[#D6D3D1] px-3 py-2 text-xs"
+                              >
+                                {ABUJA_MARKET_HUBS.map((hub) => (
+                                  <option key={hub.id} value={hub.id}>
+                                    {hub.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-[#52525B]">
+                                Title
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={editVideoTitle}
+                                onChange={(e) => setEditVideoTitle(e.target.value)}
+                                className="mt-1 w-full rounded-lg border border-[#D6D3D1] px-3 py-2 text-xs"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="block text-xs font-medium text-[#52525B]">
+                                New YouTube Link
+                              </label>
+                              <input
+                                type="url"
+                                required
+                                value={editVideoUrl}
+                                onChange={(e) => {
+                                  setEditVideoUrl(e.target.value);
+                                  if (editVideoError) setEditVideoError(null);
+                                }}
+                                className="mt-1 w-full rounded-lg border border-[#D6D3D1] px-3 py-2 font-mono text-xs"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="block text-xs font-medium text-[#52525B]">
+                                Description
+                              </label>
+                              <input
+                                type="text"
+                                value={editVideoDescription}
+                                onChange={(e) => setEditVideoDescription(e.target.value)}
+                                className="mt-1 w-full rounded-lg border border-[#D6D3D1] px-3 py-2 text-xs"
+                              />
+                            </div>
+                          </div>
+                          {editVideoError && (
+                            <p className="text-xs font-medium text-[#DC2626]">{editVideoError}</p>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="submit"
+                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#14221B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#273830]"
+                            >
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              Save Changes
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingVideoId(null)}
+                              className="min-h-[36px] rounded-lg border border-[#D6D3D1] px-3 py-1.5 text-xs font-semibold text-[#52525B]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                          <img
+                            src={getYouTubeThumbnailUrl(video.youtubeId)}
+                            alt={video.title}
+                            className="h-24 w-full shrink-0 rounded-lg object-cover sm:w-40"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-full bg-[#FFF3D6] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
+                                {video.marketName}
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                  video.isActive
+                                    ? 'bg-[#DCFCE7] text-[#15803D]'
+                                    : 'bg-[#F4F4F5] text-[#71717A]'
+                                }`}
+                              >
+                                {video.isActive ? 'Visible on Site' : 'Hidden'}
+                              </span>
+                            </div>
+                            <h3 className="mt-1.5 truncate font-display text-sm font-bold text-[#14221B]">
+                              {video.title}
+                            </h3>
+                            {video.description && (
+                              <p className="mt-0.5 line-clamp-2 text-xs text-[#52525B]">
+                                {video.description}
+                              </p>
+                            )}
+                            <p className="mt-1 truncate font-mono text-[11px] text-[#71717A]">
+                              {video.youtubeUrl}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-wrap gap-1.5 sm:flex-col">
+                            <button
+                              type="button"
+                              onClick={() => startEditMarketVideo(video)}
+                              className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border border-[#D6D3D1] px-2.5 text-xs font-semibold text-[#14221B] hover:bg-[#FAFAF8]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              Edit Link
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateMarketVideo(video.id, { isActive: !video.isActive })
+                              }
+                              className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border border-[#D6D3D1] px-2.5 text-xs font-semibold text-[#52525B] hover:bg-[#FAFAF8]"
+                            >
+                              {video.isActive ? (
+                                <>
+                                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Hide
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Show
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteMarketVideo(video.id)}
+                              className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border border-[#DC2626]/30 px-2.5 text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ORDER DETAILS MODAL */}
+      {selectedOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Order ${selectedOrder.orderCode} details`}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setSelectedOrderId(null);
+          }}
+        >
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#E7E5E4] bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E7E5E4] bg-[#FAFAF8] px-5 py-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-base font-bold text-[#14221B]">
+                    Order #{selectedOrder.orderCode}
+                  </span>
+                  <span className="rounded-full bg-[#FFF3D6] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
+                    {STATUS_OPTIONS.find((s) => s.value === selectedOrder.status)?.label ||
+                      selectedOrder.status}
+                  </span>
+                  <span className="rounded-full border border-[#E7E5E4] bg-white px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#52525B]">
+                    Payment: {selectedOrder.paymentStatus || 'unpaid'}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-[#52525B]">
+                  {selectedOrder.createdAt?.toDate?.()
+                    ? `Placed ${selectedOrder.createdAt.toDate().toLocaleString('en-NG', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}`
+                    : 'Live Firestore Order'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderId(null)}
+                aria-label="Close order details"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#52525B] hover:bg-[#E7E5E4]/60 hover:text-[#14221B]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              {/* Customer, Delivery & Schedule */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-3.5 text-xs">
+                  <p className="font-semibold text-[#52525B]">Customer</p>
+                  <p className="mt-1 text-sm font-bold text-[#14221B]">
+                    {selectedOrder.customerName}
+                  </p>
+                  <a
+                    href={`tel:${selectedOrder.phone}`}
+                    className="mt-1 inline-flex items-center gap-1.5 font-mono font-semibold text-[#15803D] hover:underline"
+                  >
+                    <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                    {selectedOrder.phone}
+                  </a>
+                </div>
+
+                <div className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-3.5 text-xs">
+                  <p className="font-semibold text-[#52525B]">Schedule</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm font-bold text-[#14221B]">
+                    <Clock className="h-3.5 w-3.5 text-[#B45309]" aria-hidden="true" />
+                    {selectedOrder.scheduleType}
+                  </p>
+                  <p className="mt-1 text-[#52525B]">{selectedOrder.scheduleSlot}</p>
+                </div>
+
+                <div className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-3.5 text-xs sm:col-span-2">
+                  <p className="font-semibold text-[#52525B]">Delivery Address</p>
+                  <p className="mt-1 flex items-start gap-1.5 text-sm font-semibold text-[#14221B]">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" aria-hidden="true" />
+                    <span>
+                      {selectedOrder.address} ·{' '}
+                      <span className="font-normal text-[#52525B]">
+                        {selectedOrder.districtName} ({selectedOrder.assignedBike})
+                      </span>
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Dispatch Assignment Controls */}
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E7E5E4] p-3.5 sm:grid-cols-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#52525B]">
+                    Assigned Bike
+                  </label>
+                  <select
+                    value={selectedOrder.assignedBike}
+                    onChange={(e) =>
+                      adminUpdateOrderDispatch(selectedOrder.id, {
+                        status: selectedOrder.status,
+                        assignedBike: e.target.value,
+                        assignedShopperName: selectedOrder.assignedShopperName,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#D6D3D1] bg-white px-2.5 py-1.5 text-xs text-[#14221B]"
+                  >
+                    {BIKE_FLEET.map((b) => (
+                      <option key={b.bikeId} value={b.bikeId}>
+                        {b.bikeId}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#52525B]">
+                    Assigned Shopper
+                  </label>
+                  <select
+                    value={selectedOrder.assignedShopperName}
+                    onChange={(e) =>
+                      adminUpdateOrderDispatch(selectedOrder.id, {
+                        status: selectedOrder.status,
+                        assignedBike: selectedOrder.assignedBike,
+                        assignedShopperName: e.target.value,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#D6D3D1] bg-white px-2.5 py-1.5 text-xs text-[#14221B]"
+                  >
+                    <option value="Unassigned (Apo Desk)">Unassigned (Apo Desk)</option>
+                    {shoppers.map((s) => (
+                      <option key={s.id} value={`${s.name} (${s.roleLabel})`}>
+                        {s.name} ({s.roleLabel})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#52525B]">
+                    Dispatch Status
+                  </label>
+                  <select
+                    value={selectedOrder.status}
+                    onChange={(e) =>
+                      adminUpdateOrderDispatch(selectedOrder.id, {
+                        status: e.target.value as OrderStatus,
+                        assignedBike: selectedOrder.assignedBike,
+                        assignedShopperName: selectedOrder.assignedShopperName,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#D6D3D1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#14221B]"
+                  >
+                    {STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Ordered Items */}
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#52525B]">
+                  Ordered Items ({selectedOrder.items.length})
+                </h3>
+                <ul className="mt-2 divide-y divide-[#E7E5E4] overflow-hidden rounded-xl border border-[#E7E5E4]">
+                  {selectedOrder.items.map((item, idx) => (
+                    <li
+                      key={`${item.name}-${idx}`}
+                      className="flex items-start justify-between gap-3 bg-white p-3.5 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-bold text-[#14221B]">
+                            {item.quantity}x
+                          </span>
+                          <span className="text-sm font-semibold text-[#14221B]">{item.name}</span>
+                          {item.isCustom && (
+                            <span className="rounded-full bg-[#FFF3D6] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
+                              Custom Item
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[#71717A]">
+                          {item.unit}
+                          {item.priceNgn > 0 ? ` · ${formatNaira(item.priceNgn)} each` : ''}
+                        </p>
+                        {item.details && (
+                          <div className="mt-2 rounded-lg border border-[#F1EADF] bg-[#FFFCF7] px-3 py-2 text-xs text-[#44403C]">
+                            <span className="font-semibold text-[#14221B]">Customer note: </span>
+                            {item.details}
+                          </div>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#14221B]">
+                        {item.priceNgn > 0
+                          ? formatNaira(item.priceNgn * item.quantity)
+                          : 'Market Price'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Customer Delivery Notes */}
+              <div className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-3.5 text-xs">
+                <p className="font-semibold text-[#52525B]">Order Delivery Notes</p>
+                <p className="mt-1 text-sm text-[#14221B]">
+                  {selectedOrder.notes ? selectedOrder.notes : 'No extra delivery notes provided.'}
+                </p>
+              </div>
+
+              {/* Fee Breakdown */}
+              <div className="rounded-xl border border-[#E7E5E4] bg-white p-4 text-xs">
+                <div className="flex justify-between py-1 text-[#52525B]">
+                  <span>Items Subtotal</span>
+                  <span className="font-mono font-semibold tabular-nums text-[#14221B]">
+                    {formatNaira(selectedOrder.subtotalNgn)}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 text-[#52525B]">
+                  <span>Delivery &amp; Service Charge ({selectedOrder.districtName})</span>
+                  <span className="font-mono font-semibold tabular-nums text-[#14221B]">
+                    {formatNaira(selectedOrder.serviceChargeNgn)}
+                  </span>
+                </div>
+                <div className="mt-2 flex justify-between border-t border-[#E7E5E4] pt-2 text-sm font-bold text-[#14221B]">
+                  <span>Total</span>
+                  <span className="font-mono tabular-nums">
+                    {formatNaira(selectedOrder.totalNgn)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Quick Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5E4] bg-[#FAFAF8] px-5 py-3.5">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopyOrderSummary(selectedOrder)}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D3D1] bg-white px-3.5 text-xs font-semibold text-[#14221B] hover:border-[#14221B]"
+                >
+                  {copiedOrderId === selectedOrder.id ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
+                      Copied Summary
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copy Order Summary
+                    </>
+                  )}
+                </button>
+                <a
+                  href={buildOrderWhatsAppHref(selectedOrder)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#15803D] px-3.5 text-xs font-semibold text-white hover:bg-[#166534]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  WhatsApp Customer
+                </a>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderId(null)}
+                className="min-h-[38px] rounded-lg bg-[#14221B] px-4 text-xs font-semibold text-white hover:bg-[#273830]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

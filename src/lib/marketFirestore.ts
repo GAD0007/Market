@@ -7,13 +7,14 @@ import { db } from './firebase';
 
 export type OrderStatus = 'pending_sourcing' | 'sourcing_in_market' | 'out_for_delivery' | 'delivered' | 'cancelled';
 export type ApiTimestamp = Timestamp;
-export interface ShoppingListLineItem { productId?: string; name: string; unit: string; quantity: number; priceNgn: number; isCustom?: boolean }
+export interface ShoppingListLineItem { productId?: string; name: string; unit: string; quantity: number; priceNgn: number; isCustom?: boolean; details?: string }
 export interface SavedShoppingList { id: string; ownerId: string; title: string; districtId: string; items: ShoppingListLineItem[]; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
 export interface UserPrivateProfile { ownerId: string; fullName: string; phone: string; defaultDistrictId: string; defaultAddress: string; updatedAt?: ApiTimestamp | null }
 export interface FirestoreMarketOrder { id: string; orderCode: string; ownerId: string; customerName: string; phone: string; districtId: string; districtName: string; assignedBike: string; assignedShopperName: string; address: string; scheduleType: 'Same-Day Dispatch' | 'Scheduled Delivery'; scheduleSlot: string; items: ShoppingListLineItem[]; subtotalNgn: number; serviceChargeNgn: number; totalNgn: number; notes: string; status: OrderStatus; paymentStatus?: 'unpaid' | 'pending' | 'paid' | 'failed'; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
 export interface MarketShopper { id: string; name: string; roleLabel: 'Market Boy' | 'Market Girl'; marketLocation: string; specialty: string; bikeCode: string; isAvailable: boolean; updatedAt?: ApiTimestamp | null }
 export interface CustomSpottedItem { id: string; name: string; unit: string; priceNgn: number }
 export interface CameraSession { id: string; shopperId: string; shopperName: string; shopperRole: 'Market Boy' | 'Market Girl'; marketLocation: string; title: string; status: 'live' | 'ended'; featuredProductIds: string[]; customSpottedItems: CustomSpottedItem[]; createdByUid: string; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
+export interface MarketVideo { id: string; marketId: string; marketName: string; title: string; description?: string; youtubeUrl: string; youtubeId: string; isActive: boolean; createdByUid: string; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
 export interface VideoCallDoc { id: string; sessionId: string; shopperName: string; marketLocation: string; customerId: string; customerName: string; status: 'ringing' | 'active' | 'ended'; offerSdp: string; answerSdp: string; selectedItemNames: string[]; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
 export interface AdminConnector { id: string; name: string; category: 'Messaging' | 'Camera & Video' | 'Dispatch Fleet' | 'Database' | 'Webhook'; enabled: boolean; endpointOrValue: string; statusLabel: string; notes: string; updatedByUid: string; updatedAt?: ApiTimestamp | null }
 export interface StorefrontConfig { whatsappNumber: string; whatsappDisplay: string; dispatchActive: boolean; updatedAt?: ApiTimestamp | null }
@@ -54,6 +55,11 @@ export function subscribeLiveCameraSessions(onData: (items: CameraSession[]) => 
 export function subscribeCameraSessions(onData: (items: CameraSession[]) => void) { return subscribe<CameraSession>('cameraSessions', onData); }
 export async function createCameraSession(uid: string, data: Omit<CameraSession, 'id' | 'createdAt' | 'updatedAt' | 'createdByUid'>) { const result = await addDoc(collection(db, 'cameraSessions'), { ...data, createdByUid: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }); return result.id; }
 export async function updateCameraSession(id: string, update: Partial<Pick<CameraSession, 'status' | 'featuredProductIds' | 'customSpottedItems' | 'title'>>) { await updateDoc(doc(db, 'cameraSessions', id), { ...update, updatedAt: serverTimestamp() }); }
+export function subscribeMarketVideos(onData: (items: MarketVideo[]) => void) { return subscribe<MarketVideo>('marketVideos', onData); }
+export function subscribeActiveMarketVideos(onData: (items: MarketVideo[]) => void) { return subscribe<MarketVideo>('marketVideos', onData, where('isActive', '==', true)); }
+export async function createMarketVideo(uid: string, data: Omit<MarketVideo, 'id' | 'createdByUid' | 'createdAt' | 'updatedAt'>) { const result = await addDoc(collection(db, 'marketVideos'), { ...data, createdByUid: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }); return result.id; }
+export async function updateMarketVideo(id: string, update: Partial<Pick<MarketVideo, 'marketId' | 'marketName' | 'title' | 'description' | 'youtubeUrl' | 'youtubeId' | 'isActive'>>) { await updateDoc(doc(db, 'marketVideos', id), { ...update, updatedAt: serverTimestamp() }); }
+export async function deleteMarketVideo(id: string) { await deleteDoc(doc(db, 'marketVideos', id)); }
 export function subscribeAdminVideoCalls(onData: (items: VideoCallDoc[]) => void) { return subscribe<VideoCallDoc>('videoCalls', onData); }
 export function subscribeCustomerVideoCalls(uid: string, onData: (items: VideoCallDoc[]) => void) { return subscribe<VideoCallDoc>('videoCalls', onData, where('customerId', '==', uid)); }
 export function subscribeAdminConnectors(onData: (items: AdminConnector[]) => void) { return subscribe<AdminConnector>('connectors', onData); }

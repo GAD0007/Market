@@ -46,6 +46,7 @@ interface CustomerDashboardProps {
   onSelectDistrict: (id: string) => void;
   onLoadShoppingList: (list: SavedShoppingList) => void;
   onStartVideoCall: (session: CameraSession) => void;
+  onOpenMarketVideos: () => void;
   onOpenBag: () => void;
   onBrowseCatalog: () => void;
   whatsappNumber: string;
@@ -76,6 +77,7 @@ export function CustomerDashboard({
   onSelectDistrict,
   onLoadShoppingList,
   onStartVideoCall,
+  onOpenMarketVideos,
   onOpenBag,
   onBrowseCatalog,
   whatsappNumber,
@@ -279,6 +281,7 @@ export function CustomerDashboard({
             onPickCustomCameraItem={onPickCustomCameraItem}
             onUpdateCustomQty={onUpdateCustomQty}
             onOpenCameraSession={onStartVideoCall}
+            onOpenMarketVideos={onOpenMarketVideos}
             onOpenLogin={onOpenLogin}
             onOpenBag={onOpenBag}
             whatsappNumber={whatsappNumber}

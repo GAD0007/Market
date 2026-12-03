@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Menu, ShoppingBag, ShoppingBasket, X } from 'lucide-react';
 import { User } from '../lib/auth';
 
-export type AppView = 'storefront' | 'tracking' | 'customer' | 'admin';
+export type AppView = 'storefront' | 'videos' | 'tracking' | 'customer' | 'admin';
 interface Props { bagCount: number; onOpenBag: () => void; activeView: AppView; onNavigateView: (view: AppView, sectionId?: string) => void; user: User | null; onOpenLogin: () => void }
 const LINKS: { view: AppView; sectionId?: string; label: string }[] = [
   { view: 'storefront', sectionId: 'catalog', label: 'Catalog' },
+  { view: 'videos', label: 'Market Videos' },
   { view: 'tracking', label: 'Track Order' },
   { view: 'customer', label: 'Customer' },
   { view: 'admin', label: 'Admin' },

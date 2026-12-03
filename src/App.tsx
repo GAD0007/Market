@@ -12,6 +12,7 @@ import { CustomerDashboard } from './components/CustomerDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 import { LiveCameraCallModal } from './components/LiveCameraCallModal';
 import { LiveMarketCameras } from './components/LiveMarketCameras';
+import { MarketVideosPage } from './components/MarketVideosPage';
 import { OrderTracking } from './components/OrderTracking';
 import { SiteFooter } from './components/SiteFooter';
 import {
@@ -24,8 +25,10 @@ import {
   CameraSession,
   CustomSpottedItem,
   FirestoreMarketOrder,
+  MarketVideo,
   SavedShoppingList,
   VideoCallDoc,
+  subscribeActiveMarketVideos,
   subscribeCustomerOrders,
   subscribeLiveCameraSessions,
   subscribeStorefrontConfig,
@@ -44,6 +47,8 @@ export default function App() {
   const [customerOrders, setCustomerOrders] = useState<FirestoreMarketOrder[]>([]);
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
   const [liveCameraSessions, setLiveCameraSessions] = useState<CameraSession[]>([]);
+  const [marketVideos, setMarketVideos] = useState<MarketVideo[]>([]);
+  const [isLoadingVideos, setIsLoadingVideos] = useState(true);
 
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [customItems, setCustomItems] = useState<CustomMarketItem[]>([]);
@@ -101,11 +106,16 @@ export default function App() {
     });
 
     const unsubLiveCameras = subscribeLiveCameraSessions(setLiveCameraSessions);
+    const unsubMarketVideos = subscribeActiveMarketVideos((videos) => {
+      setMarketVideos(videos);
+      setIsLoadingVideos(false);
+    });
 
     return () => {
       unsubAuth();
       unsubConfig();
       unsubLiveCameras();
+      unsubMarketVideos();
       if (unsubOrders) unsubOrders();
     };
   }, []);
@@ -194,6 +204,7 @@ export default function App() {
           unit: item.unit,
           estimatedPriceNgn: item.priceNgn,
           quantity: item.quantity,
+          ...(item.details ? { details: item.details } : {}),
         });
       }
     });
@@ -242,6 +253,15 @@ export default function App() {
       />
 
       <main className={activeView === 'storefront' ? '' : 'pt-[68px]'}>
+        {activeView === 'videos' && (
+          <MarketVideosPage
+            videos={marketVideos}
+            isLoading={isLoadingVideos}
+            onBackToMarkets={() => handleNavigateView('storefront', 'cameras')}
+            onBrowseCatalog={handleJumpToCatalog}
+          />
+        )}
+
         {activeView === 'tracking' && (
           <section className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8">
             <div className="mb-6 border-b border-[#E7E5E4] pb-5">
@@ -287,6 +307,7 @@ export default function App() {
             onStartVideoCall={(session) =>
               setActiveCallModal({ mode: 'customer', session, incomingCall: null })
             }
+            onOpenMarketVideos={() => handleNavigateView('videos')}
             onOpenBag={() => setIsBagOpen(true)}
             onBrowseCatalog={handleJumpToCatalog}
             whatsappNumber={whatsappNumber}
@@ -326,6 +347,7 @@ export default function App() {
               onOpenCameraSession={(session) =>
                 setActiveCallModal({ mode: 'customer', session, incomingCall: null })
               }
+              onOpenMarketVideos={() => handleNavigateView('videos')}
               onOpenLogin={() => setIsLoginOpen(true)}
               onOpenBag={() => setIsBagOpen(true)}
               whatsappNumber={whatsappNumber}

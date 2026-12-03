@@ -18,6 +18,7 @@ export interface CustomMarketItem {
   unit: string;
   estimatedPriceNgn: number;
   quantity: number;
+  details?: string;
 }
 
 interface MarketCatalogProps {
@@ -51,6 +52,7 @@ export function MarketCatalog({
   const [customName, setCustomName] = useState('');
   const [customUnit, setCustomUnit] = useState('');
   const [customPrice, setCustomPrice] = useState('');
+  const [customDetails, setCustomDetails] = useState('');
   const [customAddedFeedback, setCustomAddedFeedback] = useState(false);
 
   const filteredProducts = useMemo(() => {
@@ -76,10 +78,12 @@ export function MarketCatalog({
       name: trimmedName,
       unit: customUnit.trim() || '1 Market Unit',
       estimatedPriceNgn: Number(customPrice.replace(/[^0-9]/g, '')) || 0,
+      details: customDetails.trim() || undefined,
     });
     setCustomName('');
     setCustomUnit('');
     setCustomPrice('');
+    setCustomDetails('');
     setCustomAddedFeedback(true);
     setTimeout(() => setCustomAddedFeedback(false), 2500);
   }
@@ -212,22 +216,22 @@ export function MarketCatalog({
                     </h3>
                     <p className="mt-0.5 text-[10px] leading-snug text-[#78716C] sm:text-xs">{product.marketSource}</p>
 
-                    <div className="mt-auto flex w-full items-center justify-between gap-1.5 pt-3">
-                      <span className="min-w-0 font-mono text-[12px] font-bold tabular-nums text-[#1C1917] sm:text-[15px]">
+                    <div className="mt-auto flex w-full flex-col gap-2 pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-1.5">
+                      <span className="min-w-0 font-mono text-sm font-bold tabular-nums text-[#1C1917] sm:text-[15px]">
                         {formatNaira(product.priceNgn)}
                       </span>
                       {inBag ? (
-                        <div className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#1C1917] p-[3px] text-white">
+                        <div className="flex w-full items-center justify-between gap-0.5 rounded-full bg-[#1C1917] p-[3px] text-white sm:inline-flex sm:w-auto sm:shrink-0 sm:justify-center">
                           <button
                             type="button"
                             onClick={() => onUpdateQuantity(product.id, -1)}
                             aria-label={`Remove one ${product.name}`}
-                            className={`flex h-9 w-9 items-center justify-center rounded-full bg-white/15 transition hover:bg-white/25 active:scale-95 sm:h-10 sm:w-10 ${FOCUS}`}
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 transition hover:bg-white/25 active:scale-95 sm:h-10 sm:w-10 ${FOCUS}`}
                           >
-                            <Minus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                            <Minus className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={2.5} aria-hidden="true" />
                           </button>
                           <span
-                            className="min-w-[28px] text-center font-mono text-sm font-bold tabular-nums"
+                            className="min-w-[24px] text-center font-mono text-xs font-bold tabular-nums sm:min-w-[28px] sm:text-sm"
                             aria-live="polite"
                           >
                             {quantity}
@@ -236,9 +240,9 @@ export function MarketCatalog({
                             type="button"
                             onClick={() => onUpdateQuantity(product.id, 1)}
                             aria-label={`Add one more ${product.name}`}
-                            className={`flex h-9 w-9 items-center justify-center rounded-full bg-[#FFAA0D] text-[#1C1917] transition hover:brightness-95 active:scale-95 sm:h-10 sm:w-10 ${FOCUS}`}
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFAA0D] text-[#1C1917] transition hover:brightness-95 active:scale-95 sm:h-10 sm:w-10 ${FOCUS}`}
                           >
-                            <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={2.5} aria-hidden="true" />
                           </button>
                         </div>
                       ) : (
@@ -246,9 +250,9 @@ export function MarketCatalog({
                           type="button"
                           onClick={() => onUpdateQuantity(product.id, 1)}
                           aria-label={`Add ${product.name} to Market Bag`}
-                          className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFAA0D] px-3 text-[12px] font-extrabold text-[#1C1917] shadow-[0_6px_14px_-8px_rgba(255,170,13,0.9)] transition hover:brightness-95 active:scale-95 sm:min-h-[44px] sm:px-4 sm:text-[13px] ${FOCUS}`}
+                          className={`inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFAA0D] px-3 text-[12px] font-extrabold text-[#1C1917] shadow-[0_6px_14px_-8px_rgba(255,170,13,0.9)] transition hover:brightness-95 active:scale-95 sm:min-h-[44px] sm:w-auto sm:px-4 sm:text-[13px] ${FOCUS}`}
                         >
-                          <Plus className="hidden h-3.5 w-3.5 sm:block" strokeWidth={2.5} aria-hidden="true" />
+                          <Plus className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
                           <span className="sm:hidden">Add</span>
                           <span className="hidden sm:inline">Add to Bag</span>
                         </button>
@@ -319,7 +323,7 @@ export function MarketCatalog({
                 className={field}
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-4">
               <label htmlFor="custom-item-price" className="block text-xs font-bold text-[#57534E]">
                 Est. Budget (₦)
               </label>
@@ -333,10 +337,30 @@ export function MarketCatalog({
                 className={`${field} font-mono tabular-nums`}
               />
             </div>
-            <div className="flex items-end sm:col-span-2">
+            {/* Details / description — full width row */}
+            <div className="sm:col-span-12">
+              <label htmlFor="custom-item-details" className="block text-xs font-bold text-[#57534E]">
+                Describe what you want{' '}
+                <span className="font-medium text-[#A8A29E]">(optional)</span>
+              </label>
+              <textarea
+                id="custom-item-details"
+                rows={3}
+                maxLength={300}
+                value={customDetails}
+                onChange={(event) => setCustomDetails(event.target.value)}
+                placeholder="e.g. 2 big bunches of fresh Ugu, not wilted. Ground Egusi, coarse not fine, about 3 Mudus. Stockfish: medium head pieces, well dried."
+                className="mt-1 w-full resize-none rounded-xl border border-[#E7E0D3] bg-white px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#1C1917] focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-[#A8A29E]">
+                Size, quality, brand, quantity or anything else the vendor should know.
+              </p>
+            </div>
+
+            <div className="sm:col-span-12">
               <button
                 type="submit"
-                className={`inline-flex min-h-[46px] w-full items-center justify-center rounded-full bg-[#1C1917] px-4 text-sm font-extrabold text-white transition hover:bg-black active:scale-[0.97] ${FOCUS}`}
+                className={`inline-flex min-h-[46px] w-full items-center justify-center rounded-full bg-[#1C1917] px-4 text-sm font-extrabold text-white transition hover:bg-black active:scale-[0.97] sm:w-auto sm:px-8 ${FOCUS}`}
               >
                 Add Custom Item
               </button>

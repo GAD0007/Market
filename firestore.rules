@@ -45,6 +45,10 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    match /marketVideos/{videoId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
     match /videoCalls/{callId} {
       allow create: if signedIn() && request.resource.data.customerId == request.auth.uid;
       allow read: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);

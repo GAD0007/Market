@@ -10,11 +10,91 @@ interface Props {
   customItems: CustomMarketItem[]; onUpdateQuantity: (id: string, delta: number) => void;
   onPickCustomCameraItem: (item: CustomSpottedItem) => void; onUpdateCustomQty: (id: string, delta: number) => void;
   onOpenCameraSession: (session: CameraSession) => void; onOpenLogin: () => void;
+  onOpenMarketVideos: () => void;
   onOpenBag?: () => void; whatsappNumber: string; whatsappDisplay: string; variant?: 'storefront' | 'dashboard';
 }
 interface CameraFeed { session: CameraSession; stallSection: string; stallImage: string }
 
-export function LiveMarketCameras({ user, liveFirestoreSessions, quantities, customItems, onUpdateQuantity, onPickCustomCameraItem, onUpdateCustomQty, onOpenCameraSession, onOpenLogin, onOpenBag, whatsappNumber, whatsappDisplay, variant = 'storefront' }: Props) {
+interface CameraItemCardProps {
+  image: string;
+  name: string;
+  unit: string;
+  priceLabel: string;
+  qty: number;
+  inBagLabel: string;
+  onAdd: () => void;
+  onDecrement: () => void;
+  onIncrement: () => void;
+}
+
+function CameraItemCard({
+  image,
+  name,
+  unit,
+  priceLabel,
+  qty,
+  inBagLabel,
+  onAdd,
+  onDecrement,
+  onIncrement,
+}: CameraItemCardProps) {
+  return (
+    <li
+      className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white sm:rounded-3xl ${
+        qty ? 'border-[#FFAA0D] shadow-[0_0_0_3px_rgba(255,170,13,0.35)]' : 'border-[#F1EADF]'
+      }`}
+    >
+      <div className="aspect-square overflow-hidden">
+        <img src={image} alt={name} loading="lazy" className="h-full w-full object-cover" />
+      </div>
+      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:gap-3 sm:p-3.5">
+        <div className="min-w-0">
+          <h4 className="text-[14px] font-bold leading-snug sm:text-[15px]">{name}</h4>
+          <p className="text-[12px] text-[#57534E] sm:text-[13px]">{unit}</p>
+          {qty > 0 && <p className="mt-0.5 text-[11px] font-bold text-[#15803D] sm:text-xs">{inBagLabel}</p>}
+        </div>
+
+        <div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
+          <span className="font-mono text-sm font-bold tabular-nums sm:text-[15px]">{priceLabel}</span>
+          {qty > 0 ? (
+            <div className="flex w-full items-center justify-between rounded-full bg-[#1C1917] p-[3px] text-white sm:inline-flex sm:w-auto sm:justify-center">
+              <button
+                type="button"
+                onClick={onDecrement}
+                aria-label={`Remove one ${name}`}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 transition hover:bg-white/25 active:scale-95 sm:h-9 sm:w-9"
+              >
+                <Minus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              </button>
+              <span className="min-w-[24px] text-center font-mono text-xs font-bold tabular-nums sm:min-w-[28px] sm:text-sm">
+                {qty}
+              </span>
+              <button
+                type="button"
+                onClick={onIncrement}
+                aria-label={`Add one more ${name}`}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFAA0D] text-[#1C1917] transition hover:brightness-95 active:scale-95 sm:h-9 sm:w-9"
+              >
+                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onAdd}
+              className="inline-flex min-h-[40px] w-full items-center justify-center rounded-full bg-[#FFAA0D] px-4 text-xs font-extrabold text-[#1C1917] transition hover:brightness-95 active:scale-95 sm:min-h-[44px] sm:w-auto sm:px-[18px] sm:text-sm"
+            >
+              <Plus className="mr-1 inline h-3.5 w-3.5" />
+              Add
+            </button>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+export function LiveMarketCameras({ user, liveFirestoreSessions, quantities, customItems, onUpdateQuantity, onPickCustomCameraItem, onUpdateCustomQty, onOpenCameraSession, onOpenLogin, onOpenMarketVideos, onOpenBag, whatsappNumber, whatsappDisplay, variant = 'storefront' }: Props) {
   const [filter, setFilter] = useState('all');
   const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
   const defaultPanelOpened = useRef(false);
@@ -56,9 +136,9 @@ export function LiveMarketCameras({ user, liveFirestoreSessions, quantities, cus
       <div className="flex flex-col items-start gap-2.5">
         <div className="flex flex-wrap gap-3">
           {!user && <button type="button" onClick={onOpenLogin} className="min-h-[52px] rounded-full border-2 border-[#1C1917] px-6 text-[15px] font-bold hover:bg-[#1C1917] hover:text-white">Sign In for Live Video Call</button>}
-          <a href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent('Hello MarketMadeEasyAbj, I want to request a live market camera check in Abuja.')}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full bg-[#1C1917] px-[26px] text-[15px] font-bold text-white hover:bg-black"><Camera className="h-[18px] w-[18px]" />Request Stall Check</a>
+          <button type="button" onClick={onOpenMarketVideos} className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full bg-[#1C1917] px-[26px] text-[15px] font-bold text-white transition hover:bg-black"><Camera className="h-[18px] w-[18px]" />Request Stall Check</button>
         </div>
-        <span className="text-[13px] text-[#57534E]">Or call <span className="font-mono font-semibold text-[#1C1917]">{whatsappDisplay}</span></span>
+        <span className="text-[13px] text-[#57534E]">Or call <span className="font-mono font-semibold text-[#1C1917]">{whatsappDisplay}</span> · <a href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent('Hello MarketMadeEasyAbj, I would like to chat on WhatsApp about an Abuja market order.')}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#15803D] underline underline-offset-2 hover:text-[#166534]">WhatsApp</a></span>
       </div>
     </div>
 
@@ -85,8 +165,41 @@ export function LiveMarketCameras({ user, liveFirestoreSessions, quantities, cus
         {open && <div className="border-t border-[#F1EADF] p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-extrabold">{session.title}</h3><p className="mt-1 text-[13px] text-[#57534E]">{session.shopperRole}: {session.shopperName} · {itemCount} live items visible</p></div><button type="button" onClick={() => user ? onOpenCameraSession(session) : onOpenLogin()} className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#1C1917] px-[22px] text-sm font-extrabold text-white"><Video className="h-[18px] w-[18px]" />Open Market Camera</button></div>
           <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] sm:gap-4">
-            {products.map(product => { const qty = quantities[product.id] || 0; return <li key={product.id} className={`flex flex-col overflow-hidden rounded-3xl border bg-white ${qty ? 'border-[#FFAA0D] shadow-[0_0_0_3px_rgba(255,170,13,0.35)]' : 'border-[#F1EADF]'}`}><div className="aspect-square overflow-hidden"><img src={product.image} alt={product.name} loading="lazy" className="h-full w-full object-cover" /></div><div className="flex flex-1 flex-col gap-3 p-3.5"><div><h4 className="text-[15px] font-bold leading-snug">{product.name}</h4><p className="text-[13px] text-[#57534E]">{product.unit}</p>{qty > 0 && <p className="text-xs font-bold text-[#15803D]">{qty} in bag · {formatNaira(qty * product.priceNgn)}</p>}</div><div className="mt-auto flex items-center justify-between gap-2"><span className="font-mono font-bold">{formatNaira(product.priceNgn)}</span>{qty ? <div className="inline-flex items-center rounded-full bg-[#1C1917] p-[3px] text-white"><button onClick={() => onUpdateQuantity(product.id, -1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15"><Minus className="h-4 w-4" /></button><span className="min-w-[28px] text-center font-mono font-bold">{qty}</span><button onClick={() => onUpdateQuantity(product.id, 1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFAA0D] text-[#1C1917]"><Plus className="h-4 w-4" /></button></div> : <button onClick={() => onUpdateQuantity(product.id, 1)} className="min-h-[44px] rounded-full bg-[#FFAA0D] px-[18px] text-sm font-extrabold"><Plus className="mr-1 inline h-3.5 w-3.5" />Add</button>}</div></div></li>; })}
-            {session.customSpottedItems.map(item => { const existing = customInBag(item.name); return <li key={item.id} className={`flex flex-col overflow-hidden rounded-3xl border bg-white ${existing ? 'border-[#FFAA0D] shadow-[0_0_0_3px_rgba(255,170,13,0.35)]' : 'border-[#F1EADF]'}`}><div className="aspect-square overflow-hidden"><img src={feed.stallImage} alt={item.name} loading="lazy" className="h-full w-full object-cover" /></div><div className="flex flex-1 flex-col gap-3 p-3.5"><div><h4 className="text-[15px] font-bold leading-snug">{item.name}</h4><p className="text-[13px] text-[#57534E]">{item.unit}</p>{existing && <p className="text-xs font-bold text-[#15803D]">{existing.quantity} in bag · {item.priceNgn ? formatNaira(existing.quantity * item.priceNgn) : 'Market price'}</p>}</div><div className="mt-auto flex items-center justify-between gap-2"><span className="font-mono font-bold">{item.priceNgn ? formatNaira(item.priceNgn) : 'Market price'}</span>{existing ? <div className="inline-flex items-center rounded-full bg-[#1C1917] p-[3px] text-white"><button onClick={() => onUpdateCustomQty(existing.id, -1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15"><Minus className="h-4 w-4" /></button><span className="min-w-[28px] text-center font-mono font-bold">{existing.quantity}</span><button onClick={() => onUpdateCustomQty(existing.id, 1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFAA0D] text-[#1C1917]"><Plus className="h-4 w-4" /></button></div> : <button onClick={() => onPickCustomCameraItem(item)} className="min-h-[44px] rounded-full bg-[#FFAA0D] px-[18px] text-sm font-extrabold"><Plus className="mr-1 inline h-3.5 w-3.5" />Add</button>}</div></div></li>; })}
+            {products.map(product => {
+              const qty = quantities[product.id] || 0;
+              return (
+                <CameraItemCard
+                  key={product.id}
+                  image={product.image}
+                  name={product.name}
+                  unit={product.unit}
+                  priceLabel={formatNaira(product.priceNgn)}
+                  qty={qty}
+                  inBagLabel={`${qty} in bag · ${formatNaira(qty * product.priceNgn)}`}
+                  onAdd={() => onUpdateQuantity(product.id, 1)}
+                  onDecrement={() => onUpdateQuantity(product.id, -1)}
+                  onIncrement={() => onUpdateQuantity(product.id, 1)}
+                />
+              );
+            })}
+            {session.customSpottedItems.map(item => {
+              const existing = customInBag(item.name);
+              const qty = existing?.quantity || 0;
+              return (
+                <CameraItemCard
+                  key={item.id}
+                  image={feed.stallImage}
+                  name={item.name}
+                  unit={item.unit}
+                  priceLabel={item.priceNgn ? formatNaira(item.priceNgn) : 'Market price'}
+                  qty={qty}
+                  inBagLabel={`${qty} in bag · ${item.priceNgn ? formatNaira(qty * item.priceNgn) : 'Market price'}`}
+                  onAdd={() => onPickCustomCameraItem(item)}
+                  onDecrement={() => existing && onUpdateCustomQty(existing.id, -1)}
+                  onIncrement={() => existing && onUpdateCustomQty(existing.id, 1)}
+                />
+              );
+            })}
           </ul>
         </div>}
       </article>;

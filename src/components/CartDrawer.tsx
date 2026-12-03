@@ -160,6 +160,9 @@ export function CartDrawer({
           ? formatNaira(item.estimatedPriceNgn * item.quantity)
           : 'Market Price';
       lines.push(`- ${item.quantity}x ${item.name} (${item.unit}) — Est. ${est}`);
+      if (item.details) {
+        lines.push(`  Note: ${item.details}`);
+      }
     });
     lines.push('');
     lines.push(`*DELIVERY DETAILS:*`);
@@ -205,12 +208,8 @@ export function CartDrawer({
     }
   }
 
-  async function handleSaveList() {
-    if (!user) {
-      onOpenLogin();
-      return;
-    }
-    const items: ShoppingListLineItem[] = [
+  function buildLineItems(): ShoppingListLineItem[] {
+    return [
       ...catalogLines.map((i) => ({
         productId: i.id,
         name: i.name,
@@ -225,8 +224,17 @@ export function CartDrawer({
         quantity: i.quantity,
         priceNgn: i.estimatedPriceNgn,
         isCustom: true,
+        ...(i.details ? { details: i.details } : {}),
       })),
     ];
+  }
+
+  async function handleSaveList() {
+    if (!user) {
+      onOpenLogin();
+      return;
+    }
+    const items = buildLineItems();
     if (items.length === 0) return;
     await createShoppingList(
       user.uid,
@@ -248,23 +256,7 @@ export function CartDrawer({
 
     try {
       if (user) {
-        const lineItems: ShoppingListLineItem[] = [
-          ...catalogLines.map((i) => ({
-            productId: i.id,
-            name: i.name,
-            unit: i.unit,
-            quantity: i.quantity,
-            priceNgn: i.unitPriceNgn,
-            isCustom: false,
-          })),
-          ...customItems.map((i) => ({
-            name: i.name,
-            unit: i.unit,
-            quantity: i.quantity,
-            priceNgn: i.estimatedPriceNgn,
-            isCustom: true,
-          })),
-        ];
+        const lineItems = buildLineItems();
         await createMarketOrder(user.uid, {
           orderCode,
           customerName: customerName.trim() || user.displayName || 'Abuja Customer',
@@ -598,6 +590,11 @@ export function CartDrawer({
                             ? `· Est. ${formatNaira(item.estimatedPriceNgn)}`
                             : '· Market Price'}
                         </p>
+                        {item.details && (
+                          <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
+                            {item.details}
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="inline-flex items-center rounded-lg border border-[#D6D3D1] bg-white">
