@@ -16,6 +16,7 @@ import {
   Plug,
   Plus,
   Shield,
+  ShoppingBasket,
   Trash2,
   Users,
   Video,
@@ -26,9 +27,9 @@ import {
   ABUJA_MARKET_HUBS,
   BIKE_FLEET,
   DEFAULT_ABUJA_CAMERA_CHANNELS,
-  MARKET_PRODUCTS,
   formatNaira,
 } from '../data/marketData';
+import { AdminCatalogManager } from './AdminCatalogManager';
 import { BOOTSTRAPPED_ADMIN_EMAIL, testApiConnection } from '../lib/auth';
 import {
   AdminConnector,
@@ -38,7 +39,9 @@ import {
   FirestoreMarketOrder,
   MarketShopper,
   MarketVideo,
+  MergedMarketProduct,
   OrderStatus,
+  StorefrontConfig,
   VideoCallDoc,
   adminUpdateOrderDispatch,
   createCameraSession,
@@ -71,6 +74,8 @@ import {
 interface AdminDashboardProps {
   user: User | null;
   isAdmin: boolean;
+  products: MergedMarketProduct[];
+  storefrontConfig: StorefrontConfig | null;
   onOpenLogin: () => void;
   onOpenShopperCameraModal: (session: CameraSession, incomingCall?: VideoCallDoc | null) => void;
 }
@@ -86,12 +91,14 @@ const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
 export function AdminDashboard({
   user,
   isAdmin,
+  products,
+  storefrontConfig,
   onOpenLogin,
   onOpenShopperCameraModal,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<'dispatch' | 'cameras' | 'videos' | 'connectors' | 'roles'>(
-    'dispatch'
-  );
+  const [activeTab, setActiveTab] = useState<
+    'dispatch' | 'catalog' | 'cameras' | 'videos' | 'connectors' | 'roles'
+  >('dispatch');
   const [orders, setOrders] = useState<FirestoreMarketOrder[]>([]);
   const [shoppers, setShoppers] = useState<MarketShopper[]>([]);
   const [cameraSessions, setCameraSessions] = useState<CameraSession[]>([]);
@@ -571,6 +578,7 @@ export function AdminDashboard({
           {(
             [
               { id: 'dispatch', label: `Dispatch (${orders.length})`, icon: Bike },
+              { id: 'catalog', label: `Catalog & Prices (${products.length})`, icon: ShoppingBasket },
               {
                 id: 'cameras',
                 label: `Shoppers & Cameras (${ringingCalls.length > 0 ? `${ringingCalls.length} Call` : liveSessions.length})`,
@@ -1107,7 +1115,7 @@ export function AdminDashboard({
                     Tag Catalog Food Items on Camera
                   </span>
                   <div className="mt-1.5 grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto rounded-lg border border-[#E7E5E4] bg-[#FAFAF8] p-2.5">
-                    {MARKET_PRODUCTS.map((p) => {
+                    {products.map((p) => {
                       const checked = camProductIds.includes(p.id);
                       return (
                         <label
@@ -1485,6 +1493,15 @@ export function AdminDashboard({
             </div>
           </form>
         </div>
+      )}
+
+      {/* TAB: CATALOG & PRICES */}
+      {activeTab === 'catalog' && (
+        <AdminCatalogManager
+          userUid={user.uid}
+          products={products}
+          storefrontConfig={storefrontConfig}
+        />
       )}
 
       {/* TAB: MARKET VIDEOS */}

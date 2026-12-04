@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { User } from './lib/auth';
 import { AppView, Navbar } from './components/Navbar';
 import { MarketHero } from './components/MarketHero';
@@ -18,6 +18,7 @@ import { SiteFooter } from './components/SiteFooter';
 import {
   ABUJA_DISTRICTS,
   BUSINESS_PHONE_DISPLAY,
+  MARKET_PRODUCTS,
   WHATSAPP_BUSINESS_NUMBER,
 } from './data/marketData';
 import { checkIsAdminUser, subscribeAuth, testApiConnection } from './lib/auth';
@@ -25,12 +26,16 @@ import {
   CameraSession,
   CustomSpottedItem,
   FirestoreMarketOrder,
+  FirestoreProductDoc,
   MarketVideo,
   SavedShoppingList,
+  StorefrontConfig,
   VideoCallDoc,
+  mergeMarketProducts,
   subscribeActiveMarketVideos,
   subscribeCustomerOrders,
   subscribeLiveCameraSessions,
+  subscribeProductCatalog,
   subscribeStorefrontConfig,
 } from './lib/marketFirestore';
 
@@ -44,6 +49,8 @@ export default function App() {
 
   const [whatsappNumber, setWhatsappNumber] = useState(WHATSAPP_BUSINESS_NUMBER);
   const [whatsappDisplay, setWhatsappDisplay] = useState(BUSINESS_PHONE_DISPLAY);
+  const [storefrontConfig, setStorefrontConfig] = useState<StorefrontConfig | null>(null);
+  const [firestoreProducts, setFirestoreProducts] = useState<FirestoreProductDoc[]>([]);
   const [customerOrders, setCustomerOrders] = useState<FirestoreMarketOrder[]>([]);
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
   const [liveCameraSessions, setLiveCameraSessions] = useState<CameraSession[]>([]);
@@ -99,12 +106,14 @@ export default function App() {
     });
 
     const unsubConfig = subscribeStorefrontConfig((config) => {
+      setStorefrontConfig(config);
       if (config && config.whatsappNumber) {
         setWhatsappNumber(config.whatsappNumber);
         setWhatsappDisplay(config.whatsappDisplay || BUSINESS_PHONE_DISPLAY);
       }
     });
 
+    const unsubProducts = subscribeProductCatalog(setFirestoreProducts);
     const unsubLiveCameras = subscribeLiveCameraSessions(setLiveCameraSessions);
     const unsubMarketVideos = subscribeActiveMarketVideos((videos) => {
       setMarketVideos(videos);
@@ -114,11 +123,21 @@ export default function App() {
     return () => {
       unsubAuth();
       unsubConfig();
+      unsubProducts();
       unsubLiveCameras();
       unsubMarketVideos();
       if (unsubOrders) unsubOrders();
     };
   }, []);
+
+  const allProducts = useMemo(
+    () => mergeMarketProducts(MARKET_PRODUCTS, firestoreProducts, true),
+    [firestoreProducts]
+  );
+  const visibleProducts = useMemo(
+    () => allProducts.filter((product) => product.isAvailable),
+    [allProducts]
+  );
 
   useEffect(() => {
     try {
@@ -296,6 +315,7 @@ export default function App() {
             isLoadingOrders={isLoadingOrders}
             recentReceipts={recentReceipts}
             liveCameraSessions={liveCameraSessions}
+            products={visibleProducts}
             quantities={quantities}
             customItems={customItems}
             onUpdateQuantity={handleUpdateQuantity}
@@ -319,6 +339,8 @@ export default function App() {
           <AdminDashboard
             user={user}
             isAdmin={isAdmin}
+            products={allProducts}
+            storefrontConfig={storefrontConfig}
             onOpenLogin={() => setIsLoginOpen(true)}
             onOpenShopperCameraModal={(session, incomingCall) =>
               setActiveCallModal({ mode: 'shopper', session, incomingCall })
@@ -338,6 +360,7 @@ export default function App() {
 
             <LiveMarketCameras
               user={user}
+              products={visibleProducts}
               liveFirestoreSessions={liveCameraSessions}
               quantities={quantities}
               customItems={customItems}
@@ -356,6 +379,7 @@ export default function App() {
             />
 
             <MarketCatalog
+              products={visibleProducts}
               quantities={quantities}
               onUpdateQuantity={handleUpdateQuantity}
               onAddCustomItem={handleAddCustomItem}
@@ -387,6 +411,7 @@ export default function App() {
         onClose={() => setIsBagOpen(false)}
         user={user}
         onOpenLogin={() => setIsLoginOpen(true)}
+        products={visibleProducts}
         whatsappNumber={whatsappNumber}
         whatsappDisplay={whatsappDisplay}
         quantities={quantities}
@@ -417,6 +442,7 @@ export default function App() {
           user={user}
           mode={activeCallModal.mode}
           session={activeCallModal.session}
+          products={visibleProducts}
           incomingCall={activeCallModal.incomingCall}
           onPickCatalogItem={(productId) => handleUpdateQuantity(productId, 1)}
           onPickCustomCameraItem={handlePickCustomCameraItem}

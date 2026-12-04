@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, CameraOff, Check, MessageCircle, Plus, ShoppingBag, X } from 'lucide-react';
 import { User } from '../lib/auth';
-import { BUSINESS_PHONE_DISPLAY, MARKET_PRODUCTS, WHATSAPP_BUSINESS_NUMBER, formatNaira } from '../data/marketData';
+import { BUSINESS_PHONE_DISPLAY, MARKET_PRODUCTS, MarketProduct, WHATSAPP_BUSINESS_NUMBER, formatNaira } from '../data/marketData';
 import { CameraSession, CustomSpottedItem, VideoCallDoc } from '../lib/marketFirestore';
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
   user: User;
   mode: 'customer' | 'shopper';
   session: CameraSession;
+  products?: MarketProduct[];
   incomingCall?: VideoCallDoc | null;
   onPickCatalogItem: (productId: string) => void;
   onPickCustomCameraItem: (item: CustomSpottedItem) => void;
@@ -24,6 +25,7 @@ export function LiveCameraCallModal({
   onClose,
   mode,
   session,
+  products = MARKET_PRODUCTS,
   onPickCatalogItem,
   onPickCustomCameraItem,
   onOpenBag,
@@ -60,7 +62,7 @@ export function LiveCameraCallModal({
     setPicked((items) => [...items, label]);
   }
 
-  const featured = MARKET_PRODUCTS.filter((product) => session.featuredProductIds.includes(product.id));
+  const featured = products.filter((product) => session.featuredProductIds.includes(product.id));
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-[1px]" role="dialog" aria-modal="true">
       <div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-xl bg-white shadow-2xl">

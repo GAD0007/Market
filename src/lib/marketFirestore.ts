@@ -4,6 +4,7 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import type { MarketProduct } from '../data/marketData';
 
 export type OrderStatus = 'pending_sourcing' | 'sourcing_in_market' | 'out_for_delivery' | 'delivered' | 'cancelled';
 export type ApiTimestamp = Timestamp;
@@ -17,7 +18,9 @@ export interface CameraSession { id: string; shopperId: string; shopperName: str
 export interface MarketVideo { id: string; marketId: string; marketName: string; title: string; description?: string; youtubeUrl: string; youtubeId: string; isActive: boolean; createdByUid: string; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
 export interface VideoCallDoc { id: string; sessionId: string; shopperName: string; marketLocation: string; customerId: string; customerName: string; status: 'ringing' | 'active' | 'ended'; offerSdp: string; answerSdp: string; selectedItemNames: string[]; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
 export interface AdminConnector { id: string; name: string; category: 'Messaging' | 'Camera & Video' | 'Dispatch Fleet' | 'Database' | 'Webhook'; enabled: boolean; endpointOrValue: string; statusLabel: string; notes: string; updatedByUid: string; updatedAt?: ApiTimestamp | null }
-export interface StorefrontConfig { whatsappNumber: string; whatsappDisplay: string; dispatchActive: boolean; updatedAt?: ApiTimestamp | null }
+export interface StorefrontConfig { whatsappNumber: string; whatsappDisplay: string; dispatchActive: boolean; cloudinaryCloudName?: string; cloudinaryUploadPreset?: string; updatedAt?: ApiTimestamp | null }
+export interface FirestoreProductDoc { id: string; name: string; category: MarketProduct['category']; unit: string; priceNgn: number; marketSource: string; note: string; image: string; isAvailable: boolean; isCustomProduct?: boolean; isDeleted?: boolean; updatedByUid?: string; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
+export interface MergedMarketProduct extends MarketProduct { isAvailable: boolean; isOverridden: boolean; isCustomProduct: boolean }
 export interface AdminGrant { uid: string; email: string; role: 'admin'; grantedAt?: ApiTimestamp | null; grantedBy: string; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
 
 function row<T>(snapshot: { id: string; data(): DocumentData }): T { return { id: snapshot.id, ...snapshot.data() } as T; }
@@ -30,7 +33,49 @@ function subscribe<T extends { createdAt?: ApiTimestamp | null; updatedAt?: ApiT
 }
 
 export function subscribeStorefrontConfig(onData: (config: StorefrontConfig | null) => void) { return onSnapshot(doc(db, 'storefront', 'config'), (snapshot) => onData(snapshot.exists() ? row<StorefrontConfig>(snapshot) : null), (error) => console.error('Storefront subscription failed', error)); }
-export async function saveStorefrontConfig(config: Omit<StorefrontConfig, 'updatedAt'>) { await setDoc(doc(db, 'storefront', 'config'), { ...config, updatedAt: serverTimestamp() }, { merge: true }); }
+export async function saveStorefrontConfig(config: Partial<Omit<StorefrontConfig, 'updatedAt'>>) { await setDoc(doc(db, 'storefront', 'config'), { ...config, updatedAt: serverTimestamp() }, { merge: true }); }
+export function subscribeProductCatalog(onData: (items: FirestoreProductDoc[]) => void) { return subscribe<FirestoreProductDoc>('products', onData); }
+export async function upsertProductCatalogItem(id: string, uid: string, data: Omit<FirestoreProductDoc, 'id' | 'updatedByUid' | 'createdAt' | 'updatedAt'>) { await setDoc(doc(db, 'products', id), { ...data, updatedByUid: uid, updatedAt: serverTimestamp() }, { merge: true }); }
+export async function deleteProductCatalogItem(id: string) { await deleteDoc(doc(db, 'products', id)); }
+export function mergeMarketProducts(defaults: MarketProduct[], firestoreDocs: FirestoreProductDoc[], includeHidden = false): MergedMarketProduct[] {
+  const docMap = new Map(firestoreDocs.map((item) => [item.id, item]));
+  const defaultIds = new Set(defaults.map((item) => item.id));
+    const mergedDefaults: MergedMarketProduct[] = defaults.flatMap<MergedMarketProduct>((base) => {
+      const override = docMap.get(base.id);
+        if(!override) return [{ ...base, isAvailable: true, isOverridden: false, isCustomProduct: false }];
+        if(override.isDeleted) return [];
+    return [{
+      ...base,
+      name: override.name || base.name,
+      category: override.category || base.category,
+      unit: override.unit || base.unit,
+      priceNgn: typeof override.priceNgn === 'number' ? override.priceNgn : base.priceNgn,
+      marketSource: override.marketSource || base.marketSource,
+      note: override.note ?? base.note,
+      image: override.image || base.image,
+      isAvailable: override.isAvailable !== false,
+      isOverridden: true,
+      isCustomProduct: false,
+  }];
+});
+const addedProducts: MergedMarketProduct[] = firestoreDocs
+  .filter((item) => !defaultIds.has(item.id) && !item.isDeleted)
+  .map((item) => ({
+    id: item.id,
+    name: item.name,
+    category: item.category,
+    unit: item.unit,
+    priceNgn: item.priceNgn,
+    marketSource: item.marketSource || 'Abuja Market',
+    note: item.note || '',
+    image: item.image || '',
+    isAvailable: item.isAvailable !== false,
+    isOverridden: true,
+    isCustomProduct: true,
+  }));
+const combined = [...mergedDefaults, ...addedProducts];
+return includeHidden ? combined : combined.filter((item) => item.isAvailable);
+}
 export async function getUserPrivateProfile(uid: string) { const snapshot = await getDoc(doc(db, 'profiles', uid)); return snapshot.exists() ? row<UserPrivateProfile>(snapshot) : null; }
 export async function saveUserPrivateProfile(uid: string, profile: Omit<UserPrivateProfile, 'ownerId' | 'updatedAt'>) { await setDoc(doc(db, 'profiles', uid), { ...profile, ownerId: uid, updatedAt: serverTimestamp() }, { merge: true }); }
 export function subscribeUserShoppingLists(uid: string, onData: (items: SavedShoppingList[]) => void) { return subscribe<SavedShoppingList>('shoppingLists', onData, where('ownerId', '==', uid)); }

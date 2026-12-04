@@ -16,6 +16,7 @@ import {
   ABUJA_DISTRICTS,
   BUSINESS_TEL_HREF,
   MARKET_PRODUCTS,
+  MarketProduct,
   formatNaira,
 } from '../data/marketData';
 import {
@@ -50,6 +51,7 @@ interface CartDrawerProps {
   onClose: () => void;
   user: User | null;
   onOpenLogin: () => void;
+  products?: MarketProduct[];
   whatsappNumber: string;
   whatsappDisplay: string;
   quantities: Record<string, number>;
@@ -69,6 +71,7 @@ export function CartDrawer({
   onClose,
   user,
   onOpenLogin,
+  products = MARKET_PRODUCTS,
   whatsappNumber,
   whatsappDisplay,
   quantities,
@@ -112,7 +115,7 @@ export function CartDrawer({
   const [latestConfirmed, setLatestConfirmed] = useState<OrderReceipt | null>(null);
 
   const catalogLines = useMemo(() => {
-    return MARKET_PRODUCTS.filter((p) => (quantities[p.id] || 0) > 0).map((p) => {
+    return products.filter((p) => (quantities[p.id] || 0) > 0).map((p) => {
       const qty = quantities[p.id];
       return {
         id: p.id,
@@ -123,7 +126,7 @@ export function CartDrawer({
         lineTotalNgn: p.priceNgn * qty,
       };
     });
-  }, [quantities]);
+  }, [products, quantities]);
 
   const subtotalNgn = useMemo(() => {
     const catalogSum = catalogLines.reduce((acc, item) => acc + item.lineTotalNgn, 0);

@@ -22,6 +22,7 @@ export interface CustomMarketItem {
 }
 
 interface MarketCatalogProps {
+  products?: MarketProduct[];
   quantities: Record<string, number>;
   onUpdateQuantity: (productId: string, delta: number) => void;
   onAddCustomItem: (item: Omit<CustomMarketItem, 'id' | 'quantity'>) => void;
@@ -40,6 +41,7 @@ const FOCUS =
   'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#1C1917]';
 
 export function MarketCatalog({
+  products = MARKET_PRODUCTS,
   quantities,
   onUpdateQuantity,
   onAddCustomItem,
@@ -57,7 +59,7 @@ export function MarketCatalog({
 
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return MARKET_PRODUCTS.filter((item) => {
+    return products.filter((item) => {
       const matchesCategory =
         selectedCategory === 'All Items' || item.category === selectedCategory;
       const matchesSearch =
@@ -67,7 +69,7 @@ export function MarketCatalog({
         item.marketSource.toLowerCase().includes(query);
       return matchesCategory && matchesSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [products, selectedCategory, searchQuery]);
 
   function handleCustomSubmit(event: FormEvent) {
     event.preventDefault();

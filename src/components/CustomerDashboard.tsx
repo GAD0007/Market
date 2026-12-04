@@ -9,7 +9,7 @@ import {
   Video,
 } from 'lucide-react';
 import { User } from '../lib/auth';
-import { ABUJA_DISTRICTS, MARKET_PRODUCTS, formatNaira } from '../data/marketData';
+import { ABUJA_DISTRICTS, MARKET_PRODUCTS, MarketProduct, formatNaira } from '../data/marketData';
 import {
   CameraSession,
   CustomSpottedItem,
@@ -37,6 +37,7 @@ interface CustomerDashboardProps {
   isLoadingOrders: boolean;
   recentReceipts: OrderReceipt[];
   liveCameraSessions: CameraSession[];
+  products?: MarketProduct[];
   quantities: Record<string, number>;
   customItems: CustomMarketItem[];
   onUpdateQuantity: (productId: string, delta: number) => void;
@@ -68,6 +69,7 @@ export function CustomerDashboard({
   isLoadingOrders,
   recentReceipts,
   liveCameraSessions,
+  products = MARKET_PRODUCTS,
   quantities,
   customItems,
   onUpdateQuantity,
@@ -152,7 +154,7 @@ export function CustomerDashboard({
   }
 
   const currentBagLineItems: ShoppingListLineItem[] = [
-    ...MARKET_PRODUCTS.filter((p) => (quantities[p.id] || 0) > 0).map((p) => ({
+    ...products.filter((p) => (quantities[p.id] || 0) > 0).map((p) => ({
       productId: p.id,
       name: p.name,
       unit: p.unit,
@@ -274,6 +276,7 @@ export function CustomerDashboard({
         <div className="mt-8 space-y-8">
           <LiveMarketCameras
             user={user}
+            products={products}
             liveFirestoreSessions={liveCameraSessions}
             quantities={quantities}
             customItems={customItems}
