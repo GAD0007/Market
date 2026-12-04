@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { AccessToken } from 'livekit-server-sdk';
-import { getFirebaseAdminApp } from '../server/firebaseAdmin';
+import { getFirebaseAdminApp } from '../server/firebaseAdmin.js';
 
 function sendJson(response: VercelResponse, statusCode: number, body: Record<string, unknown>) {
   response.status(statusCode).setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN || '*');

@@ -11,8 +11,8 @@ import {
   escapeHtml,
   sendJson,
   textToHtml,
-} from '../server/emailNotifications';
-import { getFirebaseAdminApp } from '../server/firebaseAdmin';
+} from '../server/emailNotifications.js';
+import { getFirebaseAdminApp } from '../server/firebaseAdmin.js';
 
 const CUSTOMER_EMAIL_COOLDOWN_MS = 3 * 60 * 1000;
 

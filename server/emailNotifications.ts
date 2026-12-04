@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 import { Timestamp, type Firestore } from 'firebase-admin/firestore';
-import { getFirebaseAdminApp } from './firebaseAdmin';
+import { getFirebaseAdminApp } from './firebaseAdmin.js';
 
 const SENDING_LEASE_MS = 60_000;
 
