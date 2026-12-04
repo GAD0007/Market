@@ -40,4 +40,16 @@ Payment initialization remains disabled until a provider is selected. Provider s
 
 ## Current video limitation
 
-Camera preview and item selection work. Remote WebRTC calling uses Firestore signaling but still requires production TURN infrastructure for reliable connectivity across restrictive networks.
+Live market cameras use LiveKit Cloud. The frontend never receives the LiveKit API secret: the Vercel function at `api/livekit-token.ts` verifies the Firebase ID token, checks that the Firestore camera session exists and is live, and mints a short-lived room token.
+
+Configure these Vercel environment variables:
+
+- `LIVEKIT_URL` — the LiveKit Cloud WebSocket URL (`wss://...livekit.cloud`)
+- `LIVEKIT_API_KEY`
+- `LIVEKIT_API_SECRET`
+- `FIREBASE_SERVICE_ACCOUNT_JSON` — the Firebase service-account JSON used by the token function
+- `ALLOWED_ORIGIN` — the deployed site origin, if the function is called cross-origin
+
+Leave `VITE_API_URL` empty when the function is deployed with this project. Vercel automatically exposes the endpoint at `/api/livekit-token`.
+
+The current app still creates camera sessions from the Admin Console, so the authorized admin is the current camera publisher. A future shopper role can use the same endpoint by replacing the existing admin check with a UID-based staff/order assignment check.
