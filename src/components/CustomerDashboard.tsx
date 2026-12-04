@@ -29,6 +29,7 @@ import { OrderReceipt } from './CartDrawer';
 import { LiveMarketCameras } from './LiveMarketCameras';
 import { CustomMarketItem } from './MarketCatalog';
 import { OrderTracking } from './OrderTracking';
+import { notifyOrderEmailBestEffort } from '../lib/emailNotifications';
 
 interface CustomerDashboardProps {
   user: User | null;
@@ -88,6 +89,16 @@ export function CustomerDashboard({
   const [activeTab, setActiveTab] = useState<'cameras' | 'lists' | 'orders' | 'profile'>('cameras');
   const [lists, setLists] = useState<SavedShoppingList[]>([]);
   const [shoppers, setShoppers] = useState<MarketShopper[]>([]);
+
+  async function handleCancelCustomerOrder(orderId: string) {
+    if (!user) return;
+    try {
+      await cancelCustomerOrder(orderId, user.uid);
+      notifyOrderEmailBestEffort(orderId, 'Order cancelled');
+    } catch (error) {
+      console.error('Could not cancel the order.', error);
+    }
+  }
 
   // Save current bag as list
   const [newListTitle, setNewListTitle] = useState('');
@@ -502,7 +513,7 @@ export function CustomerDashboard({
                             {order.status === 'pending_sourcing' && (
                               <button
                                 type="button"
-                                onClick={() => cancelCustomerOrder(order.id)}
+                                onClick={() => handleCancelCustomerOrder(order.id)}
                                 className="font-semibold text-[#71717A] hover:text-red-600"
                               >
                                 Cancel

@@ -26,6 +26,7 @@ import {
   getUserPrivateProfile,
 } from '../lib/marketFirestore';
 import { CustomMarketItem } from './MarketCatalog';
+import { notifyOrderEmailBestEffort } from '../lib/emailNotifications';
 
 export interface OrderReceipt {
   orderId: string;
@@ -260,7 +261,7 @@ export function CartDrawer({
     try {
       if (user) {
         const lineItems = buildLineItems();
-        await createMarketOrder(user.uid, {
+        const orderId = await createMarketOrder(user.uid, {
           orderCode,
           customerName: customerName.trim() || user.displayName || 'Abuja Customer',
           phone: phone.trim() || '08000000000',
@@ -276,6 +277,7 @@ export function CartDrawer({
           totalNgn: grandTotalNgn,
           notes: notes.trim(),
         });
+        notifyOrderEmailBestEffort(orderId, 'Order created');
       }
 
       const receipt: OrderReceipt = {

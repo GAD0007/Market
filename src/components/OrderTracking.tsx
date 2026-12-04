@@ -20,6 +20,7 @@ import {
   cancelCustomerOrder,
 } from '../lib/marketFirestore';
 import { OrderReceipt } from './CartDrawer';
+import { notifyOrderEmailBestEffort } from '../lib/emailNotifications';
 
 interface OrderTrackingProps {
   user: User | null;
@@ -256,7 +257,9 @@ export function OrderTracking({
     setCancellingId(firestoreDocId);
     setCancelError(null);
     try {
-      await cancelCustomerOrder(firestoreDocId);
+      if (!user) throw new Error('Sign in before cancelling an order.');
+      await cancelCustomerOrder(firestoreDocId, user.uid);
+      notifyOrderEmailBestEffort(firestoreDocId, 'Order cancelled');
     } catch (err) {
       setCancelError(
         err instanceof Error

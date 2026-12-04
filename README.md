@@ -53,3 +53,15 @@ Configure these Vercel environment variables:
 Leave `VITE_API_URL` empty when the function is deployed with this project. Vercel automatically exposes the endpoint at `/api/livekit-token`.
 
 The current app still creates camera sessions from the Admin Console, so the authorized admin is the current camera publisher. A future shopper role can use the same endpoint by replacing the existing admin check with a UID-based staff/order assignment check.
+
+## Email notifications
+
+Order and live video request emails are sent by Vercel API functions through Brevo. Configure these server-only variables in Vercel (and in `.env` for local API testing):
+
+- `BREVO_API_KEY` — Brevo API key.
+- `ORDER_EMAIL_FROM` — verified sender email address in Brevo.
+- `ADMIN_NOTIFY_EMAILS` — comma-separated admin recipient addresses.
+- `FIREBASE_SERVICE_ACCOUNT_JSON` — Firebase Admin service-account JSON.
+- `ALLOWED_ORIGIN` — deployed site origin; used for CORS and the Admin Console link.
+
+The browser sends only an order ID or video request ID. The API verifies Firebase Authentication, reads the relevant Firestore document, and stores delivery/deduplication state in server-only notification collections. Failed notifications do not roll back Firestore writes; an authorized repeat request retries a failed notification.

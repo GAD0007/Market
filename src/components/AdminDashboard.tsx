@@ -70,6 +70,7 @@ import {
   getYouTubeEmbedUrl,
   getYouTubeThumbnailUrl,
 } from '../lib/youtube';
+import { notifyOrderEmailBestEffort } from '../lib/emailNotifications';
 
 interface AdminDashboardProps {
   user: User | null;
@@ -201,6 +202,20 @@ export function AdminDashboard({
     () => (selectedOrderId ? orders.find((o) => o.id === selectedOrderId) || null : null),
     [orders, selectedOrderId]
   );
+
+  async function handleOrderStatusChange(
+    orderId: string,
+    status: OrderStatus,
+    assignedBike: string,
+    assignedShopperName: string
+  ) {
+    try {
+      await adminUpdateOrderDispatch(orderId, { status, assignedBike, assignedShopperName });
+      notifyOrderEmailBestEffort(orderId, 'Order status updated');
+    } catch (error) {
+      console.error('Could not update the order status.', error);
+    }
+  }
 
   useEffect(() => {
     if (!selectedOrderId) return;
@@ -767,11 +782,12 @@ export function AdminDashboard({
                             aria-label={`Update status for order ${order.orderCode}`}
                             value={order.status}
                             onChange={(e) =>
-                              adminUpdateOrderDispatch(order.id, {
-                                status: e.target.value as OrderStatus,
-                                assignedBike: order.assignedBike,
-                                assignedShopperName: order.assignedShopperName,
-                              })
+                              handleOrderStatusChange(
+                                order.id,
+                                e.target.value as OrderStatus,
+                                order.assignedBike,
+                                order.assignedShopperName
+                              )
                             }
                             className="rounded-md border border-[#D6D3D1] bg-white px-2 py-1.5 text-xs font-medium text-[#14221B]"
                           >
@@ -1928,11 +1944,12 @@ export function AdminDashboard({
                   <select
                     value={selectedOrder.status}
                     onChange={(e) =>
-                      adminUpdateOrderDispatch(selectedOrder.id, {
-                        status: e.target.value as OrderStatus,
-                        assignedBike: selectedOrder.assignedBike,
-                        assignedShopperName: selectedOrder.assignedShopperName,
-                      })
+                      handleOrderStatusChange(
+                        selectedOrder.id,
+                        e.target.value as OrderStatus,
+                        selectedOrder.assignedBike,
+                        selectedOrder.assignedShopperName
+                      )
                     }
                     className="mt-1 w-full rounded-lg border border-[#D6D3D1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#14221B]"
                   >

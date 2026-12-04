@@ -1,15 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { AccessToken } from 'livekit-server-sdk';
-
-function getFirebaseAdmin() {
-  if (getApps().length) return getApps()[0];
-  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (!serviceAccount) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is not configured.');
-  return initializeApp({ credential: cert(JSON.parse(serviceAccount)) });
-}
+import { getFirebaseAdminApp } from '../server/firebaseAdmin';
 
 function sendJson(response: VercelResponse, statusCode: number, body: Record<string, unknown>) {
   response.status(statusCode).setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN || '*');
@@ -32,7 +25,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     const mode = body.mode;
     if (!sessionId || (mode !== 'customer' && mode !== 'shopper')) return sendJson(response, 400, { error: 'Invalid camera session.' });
 
-    const adminApp = getFirebaseAdmin();
+    const adminApp = getFirebaseAdminApp();
     const decoded = await getAuth(adminApp).verifyIdToken(idToken);
     const db = getFirestore(adminApp);
     const sessionSnapshot = await db.collection('cameraSessions').doc(sessionId).get();

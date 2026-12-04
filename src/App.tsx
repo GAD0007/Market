@@ -42,7 +42,9 @@ import {
 const RECEIPTS_STORAGE_KEY = 'market_boys_receipts_v1';
 
 export default function App() {
-  const [activeView, setActiveView] = useState<AppView>('storefront');
+  const [activeView, setActiveView] = useState<AppView>(() =>
+    window.location.hash === '#admin' ? 'admin' : 'storefront'
+  );
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
@@ -244,6 +246,11 @@ export default function App() {
 
   function handleNavigateView(view: AppView, sectionId?: string) {
     setActiveView(view);
+    if (view === 'admin') {
+      window.history.replaceState(null, '', '#admin');
+    } else if (window.location.hash === '#admin') {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
     if (view === 'storefront' && sectionId) {
       setTimeout(() => {
         const el = document.getElementById(sectionId);

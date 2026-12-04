@@ -29,12 +29,15 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.status == 'pending_sourcing'
-        && request.resource.data.paymentStatus == 'unpaid';
+        && request.resource.data.paymentStatus == 'unpaid'
+        && !request.resource.data.keys().hasAny(['cancelledByUid']);
       allow read: if isAdmin() || ownsExistingDocument();
       allow update: if isAdmin() || (ownsExistingDocument()
         && request.resource.data.ownerId == resource.data.ownerId
+        && resource.data.status == 'pending_sourcing'
         && request.resource.data.status == 'cancelled'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
+        && request.resource.data.cancelledByUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledByUid', 'updatedAt']));
       allow delete: if false;
     }
     match /shoppers/{shopperId} {
@@ -54,10 +57,23 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /videoCalls/{callId} {
-      allow create: if signedIn() && request.resource.data.customerId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.sessionId is string
+        && exists(/databases/$(database)/documents/cameraSessions/$(request.resource.data.sessionId))
+        && get(/databases/$(database)/documents/cameraSessions/$(request.resource.data.sessionId)).data.status == 'live'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'sessionId', 'shopperName', 'marketLocation', 'customerId', 'customerName',
+          'status', 'offerSdp', 'answerSdp', 'selectedItemNames', 'createdAt', 'updatedAt'
+        ]);
       allow read: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);
       allow update: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid
-        && request.resource.data.customerId == resource.data.customerId);
+        && request.resource.data.customerId == resource.data.customerId
+        && request.resource.data.status == 'ended'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
       allow delete: if isAdmin();
       match /{candidateCollection}/{candidateId} {
         allow read, create: if signedIn() && (isAdmin()
@@ -71,6 +87,12 @@ service cloud.firestore {
     match /adminGrants/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list, create, update, delete: if isAdmin();
+    }
+    match /emailNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /emailNotificationRateLimits/{uid} {
+      allow read, write: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }

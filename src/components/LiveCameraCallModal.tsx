@@ -5,6 +5,7 @@ import { User } from '../lib/auth';
 import { BUSINESS_PHONE_DISPLAY, MARKET_PRODUCTS, MarketProduct, WHATSAPP_BUSINESS_NUMBER, formatNaira } from '../data/marketData';
 import { CameraSession, CustomSpottedItem, VideoCallDoc, createVideoCall, updateVideoCall } from '../lib/marketFirestore';
 import { requestLiveKitToken } from '../lib/livekit';
+import { notifyVideoRequestEmailBestEffort } from '../lib/emailNotifications';
 
 interface Props {
   isOpen: boolean;
@@ -81,6 +82,7 @@ export function LiveCameraCallModal({
             answerSdp: '',
             selectedItemNames: [],
           });
+          notifyVideoRequestEmailBestEffort(callIdRef.current);
         }
         setConnection('connected');
         setNotice(mode === 'shopper' ? 'You are live. Customers can now join this market camera.' : 'Connected to the live market camera.');
