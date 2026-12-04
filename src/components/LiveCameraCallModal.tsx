@@ -3,7 +3,7 @@ import { CameraOff, Check, LoaderCircle, MessageCircle, Plus, ShoppingBag, X } f
 import { Room, RoomEvent } from 'livekit-client';
 import { User } from '../lib/auth';
 import { BUSINESS_PHONE_DISPLAY, MARKET_PRODUCTS, MarketProduct, WHATSAPP_BUSINESS_NUMBER, formatNaira } from '../data/marketData';
-import { CameraSession, CustomSpottedItem, VideoCallDoc } from '../lib/marketFirestore';
+import { CameraSession, CustomSpottedItem, VideoCallDoc, createVideoCall, updateVideoCall } from '../lib/marketFirestore';
 import { requestLiveKitToken } from '../lib/livekit';
 
 interface Props {
@@ -23,7 +23,7 @@ interface Props {
 }
 
 export function LiveCameraCallModal({
-  isOpen, onClose, user, mode, session, products = MARKET_PRODUCTS,
+  isOpen, onClose, user, mode, session, products = MARKET_PRODUCTS, incomingCall,
   onPickCatalogItem, onPickCustomCameraItem, onOpenBag, bagCount,
   whatsappNumber = WHATSAPP_BUSINESS_NUMBER, whatsappDisplay = BUSINESS_PHONE_DISPLAY,
 }: Props) {
@@ -33,6 +33,7 @@ export function LiveCameraCallModal({
   const [connection, setConnection] = useState<'connecting' | 'connected' | 'failed'>('connecting');
   const [notice, setNotice] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  const callIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -42,7 +43,9 @@ export function LiveCameraCallModal({
 
     const attachRemoteTrack = (track: any) => {
       if (!remoteMediaRef.current) return;
-      track.attach().forEach((element: HTMLMediaElement) => {
+      const attached = track.attach();
+      const elements = Array.isArray(attached) ? attached : [attached];
+      elements.forEach((element: HTMLMediaElement) => {
         element.className = 'h-full w-full object-cover';
         remoteMediaRef.current?.appendChild(element);
       });
@@ -65,6 +68,19 @@ export function LiveCameraCallModal({
           room.localParticipant.videoTrackPublications.forEach((publication) => {
             if (publication.track && localVideoRef.current) publication.track.attach(localVideoRef.current);
           });
+          if (incomingCall) await updateVideoCall(incomingCall.id, { status: 'active' });
+        } else {
+          callIdRef.current = await createVideoCall({
+            sessionId: session.id,
+            shopperName: session.shopperName,
+            marketLocation: session.marketLocation,
+            customerId: user.uid,
+            customerName: user.displayName || user.email,
+            status: 'ringing',
+            offerSdp: '',
+            answerSdp: '',
+            selectedItemNames: [],
+          });
         }
         setConnection('connected');
         setNotice(mode === 'shopper' ? 'You are live. Customers can now join this market camera.' : 'Connected to the live market camera.');
@@ -77,11 +93,13 @@ export function LiveCameraCallModal({
 
     return () => {
       disposed = true;
+      if (callIdRef.current) updateVideoCall(callIdRef.current, { status: 'ended' }).catch(() => {});
+      if (incomingCall && mode === 'shopper') updateVideoCall(incomingCall.id, { status: 'ended' }).catch(() => {});
       room.off(RoomEvent.TrackSubscribed, handleTrackSubscribed);
       room.disconnect();
       roomRef.current = null;
     };
-  }, [isOpen, mode, session.id, user.uid]);
+  }, [incomingCall?.id, isOpen, mode, session.id, user.uid]);
 
   if (!isOpen) return null;
   function pick(label: string, action: () => void) { action(); setPicked((items) => [...items, label]); }
