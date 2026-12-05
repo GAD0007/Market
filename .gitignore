@@ -7,3 +7,6 @@ coverage/
 server/data/
 .env*
 !.env.example
+
+.vercel
+.env*

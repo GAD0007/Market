@@ -27,6 +27,7 @@ import {
 } from '../lib/marketFirestore';
 import { CustomMarketItem } from './MarketCatalog';
 import { notifyOrderEmailBestEffort } from '../lib/emailNotifications';
+import { createOpayCheckout } from '../lib/opay';
 
 export interface OrderReceipt {
   orderId: string;
@@ -92,6 +93,7 @@ export function CartDrawer({
   const [notes, setNotes] = useState('');
   const [listSavedNotice, setListSavedNotice] = useState(false);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user || !isOpen) return;
@@ -254,14 +256,19 @@ export function CartDrawer({
     e.preventDefault();
     if (totalItemCount === 0 || isSavingOrder) return;
 
+    if (!user) { onOpenLogin(); return; }
+    if (customItems.length > 0) {
+      setPaymentNotice('Custom market items need a server-confirmed catalog price before online payment. Remove them or contact us to order by WhatsApp.');
+      return;
+    }
     setIsSavingOrder(true);
+    setPaymentNotice(null);
     const orderNum = Math.floor(1000 + Math.random() * 9000);
     const orderCode = `MB-${orderNum}`;
 
     try {
-      if (user) {
-        const lineItems = buildLineItems();
-        const orderId = await createMarketOrder(user.uid, {
+      const lineItems = buildLineItems();
+      const orderId = await createMarketOrder(user.uid, {
           orderCode,
           customerName: customerName.trim() || user.displayName || 'Abuja Customer',
           phone: phone.trim() || '08000000000',
@@ -272,13 +279,23 @@ export function CartDrawer({
           scheduleType,
           scheduleSlot,
           items: lineItems,
-          subtotalNgn,
-          serviceChargeNgn,
-          totalNgn: grandTotalNgn,
+          subtotalNgn: 0,
+          serviceChargeNgn: 0,
+          estimatedTotalNgn: grandTotalNgn,
           notes: notes.trim(),
-        });
-        notifyOrderEmailBestEffort(orderId, 'Order created');
+      });
+      let checkout;
+      try {
+        checkout = await createOpayCheckout(orderId);
+      } catch (error) {
+        const paymentError = error as Error & { code?: string; totalNgn?: number };
+        if (paymentError.code === 'total_changed' && paymentError.totalNgn) {
+          setPaymentNotice(`The confirmed total is now ${formatNaira(paymentError.totalNgn)}. Review the updated amount and press Pay at Checkout again.`);
+          return;
+        }
+        throw error;
       }
+      if (!checkout.cashierUrl) throw new Error('OPay did not return a checkout URL.');
 
       const receipt: OrderReceipt = {
         orderId: orderCode,
@@ -315,6 +332,9 @@ export function CartDrawer({
 
       onConfirmOrder(receipt);
       setLatestConfirmed(receipt);
+      window.location.assign(checkout.cashierUrl);
+    } catch (error) {
+      setPaymentNotice(error instanceof Error ? error.message : 'Unable to start payment. Please try again.');
     } finally {
       setIsSavingOrder(false);
     }
@@ -790,6 +810,7 @@ export function CartDrawer({
                 </div>
               </div>
 
+              {paymentNotice && <p className="rounded-lg border border-[#F59E0B]/30 bg-[#FFFBEB] p-3 text-xs font-medium text-[#92400E]">{paymentNotice}</p>}
               <div className="space-y-2.5 pb-4">
                 <a
                   href={whatsappHref}
@@ -834,7 +855,7 @@ export function CartDrawer({
                     disabled={isSavingOrder}
                     className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-[#14221B] px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#273830] disabled:opacity-50"
                   >
-                    {isSavingOrder ? 'Saving...' : 'Confirm Order'}
+                    {isSavingOrder ? 'Opening OPay...' : 'Pay at Checkout'}
                   </button>
                 </div>
               </div>

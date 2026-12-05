@@ -15,6 +15,7 @@ import { LiveMarketCameras } from './components/LiveMarketCameras';
 import { MarketVideosPage } from './components/MarketVideosPage';
 import { OrderTracking } from './components/OrderTracking';
 import { SiteFooter } from './components/SiteFooter';
+import { PaymentReturn } from './components/PaymentReturn';
 import {
   ABUJA_DISTRICTS,
   BUSINESS_PHONE_DISPLAY,
@@ -48,6 +49,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const isPaymentReturn = window.location.pathname === '/payment-return';
 
   const [whatsappNumber, setWhatsappNumber] = useState(WHATSAPP_BUSINESS_NUMBER);
   const [whatsappDisplay, setWhatsappDisplay] = useState(BUSINESS_PHONE_DISPLAY);
@@ -269,6 +271,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#FAFAF8] text-[#14221B]">
+      {isPaymentReturn ? <PaymentReturn user={user} /> : <>
       <Navbar
         bagCount={bagCount}
         onOpenBag={() => setIsBagOpen(true)}
@@ -459,6 +462,7 @@ export default function App() {
           whatsappDisplay={whatsappDisplay}
         />
       )}
+      </>}
     </div>
   );
 }

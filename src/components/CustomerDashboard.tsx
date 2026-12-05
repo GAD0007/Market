@@ -56,6 +56,8 @@ interface CustomerDashboardProps {
 }
 
 const ORDER_STATUS_LABELS: Record<FirestoreMarketOrder['status'], string> = {
+  pending_approval: 'Preparing Payment Total',
+  awaiting_payment: 'Awaiting Payment',
   pending_sourcing: 'Pending Sourcing',
   sourcing_in_market: 'Shopper Buying in Market',
   out_for_delivery: 'Out for Bike Delivery',
@@ -496,7 +498,7 @@ export function CustomerDashboard({
                           {ORDER_STATUS_LABELS[order.status]}
                         </td>
                         <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-[#14221B]">
-                          {formatNaira(order.totalNgn)}
+                          {formatNaira(order.totalNgn ?? order.serverTotalNgn ?? 0)}
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <div className="inline-flex items-center gap-2">

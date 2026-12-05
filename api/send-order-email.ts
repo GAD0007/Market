@@ -39,11 +39,6 @@ type EmailableOrderStatus =
 const CUSTOMER_STATUS_EMAILS: Partial<
   Record<EmailableOrderStatus, { event: string; subject: string; message: string }>
 > = {
-  pending_sourcing: {
-    event: 'received',
-    subject: 'received',
-    message: 'has been received',
-  },
   sourcing_in_market: {
     event: 'sourcing_started',
     subject: 'sourcing started',
@@ -163,16 +158,13 @@ export default async function handler(request: VercelRequest, response: VercelRe
     }
 
     const shouldNotifyAdmin =
-      order.status === 'pending_sourcing' ||
-      (order.status === 'cancelled' && customerInitiatedCancellation);
+      order.status === 'cancelled' && customerInitiatedCancellation;
     if (shouldNotifyAdmin) {
-      const event = order.status === 'pending_sourcing' ? 'new_order' : 'customer_cancelled';
+      const event = 'customer_cancelled';
       const orderCode =
         typeof order.orderCode === 'string' ? order.orderCode : orderId;
       const subject =
-        order.status === 'pending_sourcing'
-          ? `New MarketMadeEasyAbj order ${orderCode}`
-          : `Customer cancelled order ${orderCode}`;
+        `Customer cancelled order ${orderCode}`;
       const total =
         typeof order.totalNgn === 'number' && Number.isFinite(order.totalNgn)
           ? `NGN ${order.totalNgn.toLocaleString('en-NG')}`
@@ -187,9 +179,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
           prepareMessage: async () => {
             const adminUrl = adminConsoleUrl();
             const text = [
-              order.status === 'pending_sourcing'
-                ? `A new order was placed by ${order.customerName}.`
-                : `${order.customerName} cancelled their order.`,
+              `${order.customerName} cancelled their order.`,
               `Order: ${orderCode}`,
               `Phone: ${order.phone}`,
               `Area: ${order.districtName}`,

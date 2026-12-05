@@ -82,6 +82,8 @@ interface AdminDashboardProps {
 }
 
 const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
+  { value: 'pending_approval', label: 'Awaiting Price Check' },
+  { value: 'awaiting_payment', label: 'Awaiting Payment' },
   { value: 'pending_sourcing', label: 'Pending Sourcing' },
   { value: 'sourcing_in_market', label: 'Sourcing in Market' },
   { value: 'out_for_delivery', label: 'Out for Delivery' },
@@ -254,7 +256,7 @@ export function AdminDashboard({
       ...(order.notes ? [`Customer Notes: ${order.notes}`, ''] : []),
       `Subtotal: ${formatNaira(order.subtotalNgn)}`,
       `Service Charge: ${formatNaira(order.serviceChargeNgn)}`,
-      `Total: ${formatNaira(order.totalNgn)}`,
+      `Total: ${formatNaira(order.totalNgn ?? order.serverTotalNgn ?? 0)}`,
     ].join('\n');
 
     try {
@@ -276,7 +278,7 @@ export function AdminDashboard({
     const delivered = orders.filter((o) => o.status === 'delivered').length;
     const totalRevenue = orders
       .filter((o) => o.status !== 'cancelled')
-      .reduce((sum, o) => sum + o.totalNgn, 0);
+      .reduce((sum, o) => sum + (o.totalNgn ?? o.serverTotalNgn ?? 0), 0);
     return { total: orders.length, active, delivered, totalRevenue };
   }, [orders]);
 
@@ -792,7 +794,7 @@ export function AdminDashboard({
                             className="rounded-md border border-[#D6D3D1] bg-white px-2 py-1.5 text-xs font-medium text-[#14221B]"
                           >
                             {STATUS_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
+                              <option key={opt.value} value={opt.value} disabled={order.paymentStatus !== 'paid' && ['pending_sourcing', 'sourcing_in_market', 'out_for_delivery', 'delivered'].includes(opt.value)}>
                                 {opt.label}
                               </option>
                             ))}
@@ -800,7 +802,7 @@ export function AdminDashboard({
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <p className="font-mono font-semibold tabular-nums text-[#14221B]">
-                            {formatNaira(order.totalNgn)}
+                            {formatNaira(order.totalNgn ?? order.serverTotalNgn ?? 0)}
                           </p>
                           <div className="mt-1 flex items-center justify-end gap-2.5">
                             <button
@@ -1954,7 +1956,7 @@ export function AdminDashboard({
                     className="mt-1 w-full rounded-lg border border-[#D6D3D1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#14221B]"
                   >
                     {STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
+                      <option key={opt.value} value={opt.value} disabled={selectedOrder.paymentStatus !== 'paid' && ['pending_sourcing', 'sourcing_in_market', 'out_for_delivery', 'delivered'].includes(opt.value)}>
                         {opt.label}
                       </option>
                     ))}
@@ -2031,7 +2033,7 @@ export function AdminDashboard({
                 <div className="mt-2 flex justify-between border-t border-[#E7E5E4] pt-2 text-sm font-bold text-[#14221B]">
                   <span>Total</span>
                   <span className="font-mono tabular-nums">
-                    {formatNaira(selectedOrder.totalNgn)}
+                    {formatNaira(selectedOrder.totalNgn ?? selectedOrder.serverTotalNgn ?? 0)}
                   </span>
                 </div>
               </div>

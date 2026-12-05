@@ -28,17 +28,29 @@ service cloud.firestore {
     }
     match /orders/{orderId} {
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.status == 'pending_sourcing'
+        && request.resource.data.status == 'pending_approval'
         && request.resource.data.paymentStatus == 'unpaid'
+        && request.resource.data.totalNgn == 0
+        && request.resource.data.subtotalNgn == 0
+        && request.resource.data.serviceChargeNgn == 0
         && !request.resource.data.keys().hasAny(['cancelledByUid']);
       allow read: if isAdmin() || ownsExistingDocument();
-      allow update: if isAdmin() || (ownsExistingDocument()
+      allow update: if (isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedBike', 'assignedShopperName', 'updatedAt'])
+        && (request.resource.data.status in ['pending_sourcing', 'sourcing_in_market', 'out_for_delivery', 'delivered']
+          ? resource.data.paymentStatus == 'paid'
+          : true)) || (ownsExistingDocument()
         && request.resource.data.ownerId == resource.data.ownerId
-        && resource.data.status == 'pending_sourcing'
+        && resource.data.paymentStatus != 'paid'
+        && resource.data.status in ['pending_approval', 'awaiting_payment', 'pending_sourcing']
         && request.resource.data.status == 'cancelled'
         && request.resource.data.cancelledByUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledByUid', 'updatedAt']));
       allow delete: if false;
+      match /paymentAttempts/{attemptId} {
+        allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid);
+        allow write: if false;
+      }
     }
     match /shoppers/{shopperId} {
       allow read: if true;

@@ -53,11 +53,12 @@ interface UnifiedTrackableOrder {
   totalNgn: number;
   notes: string;
   status: OrderStatus;
+  paymentStatus?: 'unpaid' | 'pending' | 'paid' | 'failed';
   timestampLabel: string;
 }
 
 interface DispatchStageDef {
-  key: Exclude<OrderStatus, 'cancelled'>;
+  key: Exclude<OrderStatus, 'cancelled' | 'pending_approval' | 'awaiting_payment'>;
   stepNumber: string;
   title: string;
   locationLabel: string;
@@ -100,6 +101,8 @@ const DISPATCH_STAGES: DispatchStageDef[] = [
 ];
 
 const STATUS_DISPLAY: Record<OrderStatus, { label: string; summary: string }> = {
+  pending_approval: { label: 'Order Submitted', summary: 'Preparing a secure payment total' },
+  awaiting_payment: { label: 'Awaiting Payment', summary: 'Review the confirmed total and pay at checkout' },
   pending_sourcing: {
     label: 'Pending Sourcing',
     summary: 'Waiting for Apo shopper assignment',
@@ -124,6 +127,9 @@ const STATUS_DISPLAY: Record<OrderStatus, { label: string; summary: string }> = 
 
 function getStageIndex(status: OrderStatus): number {
   switch (status) {
+    case 'pending_approval':
+    case 'awaiting_payment':
+      return 0;
     case 'pending_sourcing':
       return 0;
     case 'sourcing_in_market':
@@ -175,9 +181,10 @@ export function OrderTracking({
       })),
       subtotalNgn: order.subtotalNgn,
       serviceChargeNgn: order.serviceChargeNgn,
-      totalNgn: order.totalNgn,
+      totalNgn: order.totalNgn ?? order.serverTotalNgn ?? 0,
       notes: order.notes,
       status: order.status,
+      paymentStatus: order.paymentStatus,
       timestampLabel: order.updatedAt?.toDate
         ? order.updatedAt.toDate().toLocaleString('en-NG', {
             dateStyle: 'medium',
@@ -444,7 +451,7 @@ export function OrderTracking({
               <span>{whatsappDisplay}</span>
             </a>
 
-            {rawFirestoreId && activeOrder.status === 'pending_sourcing' && (
+            {rawFirestoreId && ['pending_approval', 'awaiting_payment', 'pending_sourcing'].includes(activeOrder.status) && activeOrder.paymentStatus !== 'paid' && (
               <button
                 type="button"
                 disabled={cancellingId === rawFirestoreId}
@@ -453,6 +460,9 @@ export function OrderTracking({
               >
                 {cancellingId === rawFirestoreId ? 'Cancelling...' : 'Cancel Order'}
               </button>
+            )}
+            {rawFirestoreId && activeOrder.paymentStatus === 'paid' && activeOrder.status !== 'cancelled' && (
+              <span className="inline-flex min-h-[40px] items-center rounded-lg border border-[#E7E5E4] bg-[#FAFAF8] px-3.5 py-2 text-xs font-semibold text-[#52525B]">Paid orders: contact us to cancel</span>
             )}
           </div>
         </div>

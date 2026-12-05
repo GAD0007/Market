@@ -36,7 +36,17 @@ npx firebase-tools deploy --only firestore:rules,firestore:indexes
 
 ## Payments
 
-Payment initialization remains disabled until a provider is selected. Provider secrets and webhook verification must run in a trusted server function and must never be stored in `VITE_*` variables or browser code.
+Online checkout uses OPay Nigeria Cashier in test mode. The browser sends only an order ID to the server. The server recalculates catalog and delivery prices, creates a unique payment reference, verifies OPay callbacks, and marks an order paid only after querying OPay status and matching the reference, NGN currency, and kobo amount.
+
+Configure these server-only variables in Vercel (and locally for API testing):
+
+- `OPAY_MERCHANT_ID`
+- `OPAY_PUBLIC_KEY`
+- `OPAY_SECRET_KEY`
+- `OPAY_BASE_URL=https://testapi.opaycheckout.com`
+- `SITE_URL` — the public site origin used for OPay return and callback URLs.
+
+Never expose these through `VITE_*` variables.
 
 ## Current video limitation
 
