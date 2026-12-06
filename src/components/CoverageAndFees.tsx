@@ -48,21 +48,21 @@ export function CoverageAndFees({
                       aria-pressed={isSelected}
                       className={`relative flex min-h-[82px] flex-col items-start justify-between overflow-hidden rounded-xl border-2 p-3.5 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1917] ${
                         isSelected
-                          ? 'border-[#1C1917] bg-[#FFAA0D] shadow-[0_8px_20px_-14px_rgba(28,25,23,0.75)] ring-2 ring-[#FFAA0D]/35'
+                          ? 'border-[#075C25] bg-[#075C25] shadow-[0_8px_20px_-14px_rgba(28,25,23,0.75)] ring-2 ring-[#FFAA0D]/35'
                           : 'border-[#F1EADF] bg-white hover:-translate-y-0.5 hover:border-[#FFAA0D] hover:bg-[#FFF9EA] hover:shadow-sm'
                       }`}
                     >
                       <span className="flex w-full items-start justify-between gap-2">
                         <span className="text-xs font-bold text-[#14221B]">{district.name}</span>
                         {isSelected && (
-                          <span className="rounded-full bg-[#1C1917] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
+                          <span className="rounded-full bg-[#075C25] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
                             Selected
                           </span>
                         )}
                       </span>
                       <span
-                        className={`mt-2 font-mono text-xs font-semibold tabular-nums ${
-                          isSelected ? 'text-[#1C1917]' : 'text-[#52525B]'
+                        className={`mt-2 font-sans text-xs font-semibold tabular-nums ${
+                          isSelected ? 'text-[#19251C]' : 'text-[#52525B]'
                         }`}
                       >
                         {formatNaira(district.serviceChargeNgn)} · {district.distanceFromApoKm} km
@@ -75,8 +75,8 @@ export function CoverageAndFees({
               <div className="mt-6 rounded-xl border-2 border-[#FFAA0D] bg-white p-5 shadow-[0_14px_32px_-26px_rgba(180,83,9,0.55)]">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <div className="flex items-center gap-2 text-xs font-bold text-[#B45309]">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FFF3D6]">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#075C25]">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#EAF4E8]">
                         <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </span>
                       <span>Selected Delivery Location</span>
@@ -94,14 +94,14 @@ export function CoverageAndFees({
                   <div className="flex items-center gap-4">
                     <div className="text-left sm:text-right">
                       <p className="text-xs text-[#71717A]">Service Charge</p>
-                      <p className="font-mono text-xl font-semibold tabular-nums text-[#14221B]">
+                      <p className="font-sans text-xl font-semibold tabular-nums text-[#14221B]">
                         {formatNaira(activeDistrict.serviceChargeNgn)}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={onOpenBag}
-                      className="min-h-[40px] rounded-lg bg-[#1C1917] px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-black"
+                      className="min-h-[40px] rounded-lg bg-[#075C25] px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-[#03421C]"
                     >
                       Use in Bag
                     </button>
@@ -144,8 +144,8 @@ export function CoverageAndFees({
 
               <div className="rounded-xl border border-[#F0D79E] bg-white p-6 shadow-[0_12px_30px_-26px_rgba(180,83,9,0.45)]">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FFF3D6]">
-                    <Bike className="h-4 w-4 text-[#B45309]" aria-hidden="true" />
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EAF4E8]">
+                    <Bike className="h-4 w-4 text-[#075C25]" aria-hidden="true" />
                   </span>
                   <h3 className="min-w-0 flex-1 font-display text-lg font-semibold leading-snug text-[#14221B]">
                     3-Bike Launch Fleet (Apo Hub)
@@ -158,7 +158,7 @@ export function CoverageAndFees({
                       className="border-t border-[#E7E5E4] pt-3 first:border-t-0 first:pt-0"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-semibold text-[#14221B]">
+                        <span className="font-sans text-xs font-semibold text-[#14221B]">
                           {bike.bikeId} — {bike.label}
                         </span>
                       </div>

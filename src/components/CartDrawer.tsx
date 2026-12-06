@@ -367,7 +367,7 @@ export function CartDrawer({
                     className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-4"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-semibold text-[#15803D]">
+                      <span className="font-sans text-xs font-semibold text-[#15803D]">
                         Order #{rec.orderId} · Confirmed
                       </span>
                       <span className="text-xs text-[#71717A]">{rec.createdAt}</span>
@@ -384,7 +384,7 @@ export function CartDrawer({
                           <span>
                             {item.quantity}x {item.name}
                           </span>
-                          <span className="font-mono tabular-nums">
+                          <span className="font-sans tabular-nums">
                             {item.lineTotalNgn > 0 ? formatNaira(item.lineTotalNgn) : 'Market Price'}
                           </span>
                         </div>
@@ -392,7 +392,7 @@ export function CartDrawer({
                     </div>
                     <div className="mt-2.5 flex items-center justify-between border-t border-[#E7E5E4] pt-2.5">
                       <span className="text-xs font-medium text-[#52525B]">Total w/ Fees</span>
-                      <span className="font-mono text-sm font-semibold tabular-nums text-[#14221B]">
+                      <span className="font-sans text-sm font-semibold tabular-nums text-[#14221B]">
                         {formatNaira(rec.totalNgn)}
                       </span>
                     </div>
@@ -414,7 +414,7 @@ export function CartDrawer({
             <div className="rounded-xl border border-[#15803D]/30 bg-[#F0FDF4]/60 p-5">
               <div className="flex items-center gap-2 text-[#15803D]">
                 <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span className="font-mono text-xs font-semibold">
+                <span className="font-sans text-xs font-semibold">
                   Order #{latestConfirmed.orderId} Confirmed — Assigned to{' '}
                   {latestConfirmed.assignedBike}
                 </span>
@@ -431,7 +431,7 @@ export function CartDrawer({
               <div className="mt-4 rounded-lg border border-[#E7E5E4] bg-white p-4 text-xs">
                 <div className="flex justify-between py-1">
                   <span className="text-[#52525B]">Estimated Foodstuffs</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="font-sans tabular-nums">
                     {formatNaira(latestConfirmed.subtotalNgn)}
                   </span>
                 </div>
@@ -439,7 +439,7 @@ export function CartDrawer({
                   <span className="text-[#52525B]">
                     Service Charge ({latestConfirmed.districtName})
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="font-sans tabular-nums">
                     {formatNaira(
                       latestConfirmed.serviceChargeNgn ??
                         (latestConfirmed.serviceFeeNgn || 0) +
@@ -449,7 +449,7 @@ export function CartDrawer({
                 </div>
                 <div className="mt-2 flex justify-between border-t border-[#E7E5E4] pt-2 text-sm font-semibold text-[#14221B]">
                   <span>Total Estimated</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="font-sans tabular-nums">
                     {formatNaira(latestConfirmed.totalNgn)}
                   </span>
                 </div>
@@ -470,7 +470,7 @@ export function CartDrawer({
                 <button
                   type="button"
                   onClick={() => setActiveTab('receipts')}
-                  className="min-h-[42px] w-full rounded-lg bg-[#14221B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#273830]"
+                  className="min-h-[42px] w-full rounded-lg bg-[#03421C] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#273830]"
                 >
                   View Saved Receipts
                 </button>
@@ -510,7 +510,7 @@ export function CartDrawer({
                     WhatsApp {whatsappDisplay}
                   </a>
                   <span aria-hidden="true">·</span>
-                  <a href={BUSINESS_TEL_HREF} className="font-mono tabular-nums hover:underline">
+                  <a href={BUSINESS_TEL_HREF} className="font-sans tabular-nums hover:underline">
                     Call {whatsappDisplay}
                   </a>
                 </div>
@@ -541,7 +541,7 @@ export function CartDrawer({
                           >
                             <Minus className="h-3 w-3" aria-hidden="true" />
                           </button>
-                          <span className="min-w-[24px] text-center font-mono text-xs font-semibold tabular-nums">
+                          <span className="min-w-[24px] text-center font-sans text-xs font-semibold tabular-nums">
                             {item.quantity}
                           </span>
                           <button
@@ -553,7 +553,7 @@ export function CartDrawer({
                             <Plus className="h-3 w-3" aria-hidden="true" />
                           </button>
                         </div>
-                        <span className="w-20 text-right font-mono text-xs font-semibold tabular-nums text-[#14221B]">
+                        <span className="w-20 text-right font-sans text-xs font-semibold tabular-nums text-[#14221B]">
                           {formatNaira(item.lineTotalNgn)}
                         </span>
                       </div>
@@ -586,7 +586,7 @@ export function CartDrawer({
                           >
                             <Minus className="h-3 w-3" aria-hidden="true" />
                           </button>
-                          <span className="min-w-[24px] text-center font-mono text-xs font-semibold tabular-nums">
+                          <span className="min-w-[24px] text-center font-sans text-xs font-semibold tabular-nums">
                             {item.quantity}
                           </span>
                           <button
@@ -747,7 +747,7 @@ export function CartDrawer({
               <div className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-4 text-sm">
                 <div className="flex justify-between py-1 text-xs text-[#52525B]">
                   <span>Foodstuffs Subtotal</span>
-                  <span className="font-mono font-medium tabular-nums text-[#14221B]">
+                  <span className="font-sans font-medium tabular-nums text-[#14221B]">
                     {formatNaira(subtotalNgn)}
                   </span>
                 </div>
@@ -755,13 +755,13 @@ export function CartDrawer({
                   <span>
                     Service Charge ({district.name} · {district.assignedBike})
                   </span>
-                  <span className="font-mono font-medium tabular-nums text-[#14221B]">
+                  <span className="font-sans font-medium tabular-nums text-[#14221B]">
                     {formatNaira(serviceChargeNgn)}
                   </span>
                 </div>
                 <div className="mt-2 flex justify-between border-t border-[#E7E5E4] pt-2.5 text-base font-bold text-[#14221B]">
                   <span>Total Estimated</span>
-                  <span className="font-mono tabular-nums">{formatNaira(grandTotalNgn)}</span>
+                  <span className="font-sans tabular-nums">{formatNaira(grandTotalNgn)}</span>
                 </div>
               </div>
 
@@ -808,7 +808,7 @@ export function CartDrawer({
                   <button
                     type="submit"
                     disabled={isSavingOrder}
-                    className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-[#14221B] px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#273830] disabled:opacity-50"
+                    className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-[#03421C] px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#273830] disabled:opacity-50"
                   >
                       {isSavingOrder ? 'Opening OPay...' : 'Pay with OPay'}
                   </button>

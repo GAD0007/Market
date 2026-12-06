@@ -1,3 +1,17 @@
+import product_rice_5kg from '../assets/images/rice-5kg.webp';
+import product_honey_beans_mudu from '../assets/images/honey-beans-mudu.webp';
+import product_yellow_garri from '../assets/images/yellow-garri.webp';
+import product_benue_yam from '../assets/images/benue-yam.webp';
+import product_tomatoes_basket from '../assets/images/tomatoes-basket.webp';
+import product_pepper_mix from '../assets/images/pepper-mix.webp';
+import product_ripe_plantain from '../assets/images/ripe-plantain.webp';
+import product_fresh_beef from '../assets/images/fresh-beef.webp';
+import product_whole_chicken from '../assets/images/whole-chicken.webp';
+import product_fresh_catfish from '../assets/images/fresh-catfish.webp';
+import product_farm_eggs from '../assets/images/farm-eggs.webp';
+import product_palm_oil from '../assets/images/palm-oil.webp';
+import product_groundnut_oil from '../assets/images/groundnut-oil.webp';
+import product_crayfish_spices from '../assets/images/crayfish-spices.webp';
 import heroMarketImg from '../assets/images/hero_abuja_market_1794668231758.jpg';
 import grainsStaplesImg from '../assets/images/cat_grains_staples_1794668232030.jpg';
 import freshProduceImg from '../assets/images/cat_fresh_produce_1794668232819.jpg';
@@ -72,7 +86,7 @@ export function resolveProductImage(
     'cat_proteins_meat_1794668233726.jpg',
     'cat_oils_spices_1794668234252.jpg',
   ]);
-  if (filename && knownAssetNames.has(filename)) return categoryImage;
+  if (filename && knownAssetNames.has(filename)) return fallback || categoryImage;
 
   // Keep real hosted uploads and absolute URLs intact. The known stale asset
   // paths above are intentionally handled before this check.
@@ -97,7 +111,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['rice-5kg'],
     marketSource: 'Apo & Garki Market',
     note: 'Clean, stone-free local & imported grade',
-    image: grainsStaplesImg,
+    image: product_rice_5kg,
   },
   {
     id: 'honey-beans-mudu',
@@ -107,7 +121,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['honey-beans-mudu'],
     marketSource: 'Wuse & Garki Market',
     note: 'Hand-picked sweet brown beans, weevil-free',
-    image: grainsStaplesImg,
+    image: product_honey_beans_mudu,
   },
   {
     id: 'yellow-garri',
@@ -117,7 +131,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['yellow-garri'],
     marketSource: 'Apo Market',
     note: 'Crispy, well-sieved fine dry grains',
-    image: grainsStaplesImg,
+    image: product_yellow_garri,
   },
   {
     id: 'benue-yam',
@@ -127,7 +141,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['benue-yam'],
     marketSource: 'Apo Yam Shed',
     note: 'Firm, starchy tubers ideal for pounding or boiling',
-    image: grainsStaplesImg,
+    image: product_benue_yam,
   },
   {
     id: 'tomatoes-basket',
@@ -137,7 +151,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['tomatoes-basket'],
     marketSource: 'Dei-Dei & Apo Market',
     note: 'Firm, ripe UTC-style stew tomatoes',
-    image: freshProduceImg,
+    image: product_tomatoes_basket,
   },
   {
     id: 'pepper-mix',
@@ -147,7 +161,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['pepper-mix'],
     marketSource: 'Apo Fresh Produce',
     note: 'Balanced red bell peppers, scotch bonnet & red onions',
-    image: freshProduceImg,
+    image: product_pepper_mix,
   },
   {
     id: 'ripe-plantain',
@@ -157,7 +171,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['ripe-plantain'],
     marketSource: 'Garki Market',
     note: 'Naturally ripened, sweet and firm',
-    image: freshProduceImg,
+    image: product_ripe_plantain,
   },
   {
     id: 'fresh-beef',
@@ -167,7 +181,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['fresh-beef'],
     marketSource: 'Apo Abattoir Cold Room',
     note: 'Morning-cut boneless stewing or grilling beef',
-    image: proteinsMeatImg,
+    image: product_fresh_beef,
   },
   {
     id: 'whole-chicken',
@@ -177,7 +191,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['whole-chicken'],
     marketSource: 'Garki Poultry Section',
     note: 'Freshly dressed, cleaned, and chilled for dispatch',
-    image: proteinsMeatImg,
+    image: product_whole_chicken,
   },
   {
     id: 'fresh-catfish',
@@ -187,7 +201,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['fresh-catfish'],
     marketSource: 'Apo Fish Hub',
     note: 'Cleaned, cut into steaks, and packed on ice',
-    image: proteinsMeatImg,
+    image: product_fresh_catfish,
   },
   {
     id: 'farm-eggs',
@@ -197,7 +211,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['farm-eggs'],
     marketSource: 'Kuje & Apo Farms',
     note: 'Crack-checked and cushioned for bike transport',
-    image: proteinsMeatImg,
+    image: product_farm_eggs,
   },
   {
     id: 'palm-oil',
@@ -207,7 +221,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['palm-oil'],
     marketSource: 'Apo Market',
     note: 'Rich aroma, zero artificial dye',
-    image: oilsSpicesImg,
+    image: product_palm_oil,
   },
   {
     id: 'groundnut-oil',
@@ -217,7 +231,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['groundnut-oil'],
     marketSource: 'Wuse Wholesale',
     note: 'Light, cholesterol-free cooking oil',
-    image: oilsSpicesImg,
+    image: product_groundnut_oil,
   },
   {
     id: 'crayfish-spices',
@@ -227,7 +241,7 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     priceNgn: MARKET_PRODUCT_PRICES['crayfish-spices'],
     marketSource: 'Garki Spice Row',
     note: 'Clean whole crayfish with fresh ginger and garlic',
-    image: oilsSpicesImg,
+    image: product_crayfish_spices,
   },
 ];
 

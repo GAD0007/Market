@@ -272,7 +272,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAF8] text-[#14221B]">
+    <div className="mm-app min-h-screen bg-[#F9F8F3] text-[#19251C]">
       {isPaymentReturn ? <PaymentReturn user={user} /> : <>
       <Navbar
         bagCount={bagCount}
@@ -281,6 +281,8 @@ export default function App() {
         onNavigateView={handleNavigateView}
         user={user}
         onOpenLogin={() => setIsLoginOpen(true)}
+        selectedDistrictId={selectedDistrictId}
+        onSelectDistrict={setSelectedDistrictId}
       />
 
       <main className={activeView === 'storefront' ? '' : 'pt-[68px]'}>
@@ -370,6 +372,15 @@ export default function App() {
               whatsappDisplay={whatsappDisplay}
             />
 
+            <MarketCatalog
+              products={visibleProducts}
+              quantities={quantities}
+              onUpdateQuantity={handleUpdateQuantity}
+              onAddCustomItem={handleAddCustomItem}
+              customItemsCount={customItems.length}
+              onOpenBag={() => setIsBagOpen(true)}
+            />
+
             <LiveMarketCameras
               user={user}
               products={visibleProducts}
@@ -388,15 +399,6 @@ export default function App() {
               whatsappNumber={whatsappNumber}
               whatsappDisplay={whatsappDisplay}
               variant="storefront"
-            />
-
-            <MarketCatalog
-              products={visibleProducts}
-              quantities={quantities}
-              onUpdateQuantity={handleUpdateQuantity}
-              onAddCustomItem={handleAddCustomItem}
-              customItemsCount={customItems.length}
-              onOpenBag={() => setIsBagOpen(true)}
             />
 
             <CoverageAndFees

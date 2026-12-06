@@ -28,10 +28,10 @@ export function TestimonialsSection() {
   const featured = TESTIMONIALS[0];
 
   return (
-    <section id="testimonials" className="overflow-hidden border-b border-[#F1EADF] bg-[#FFFCF7] text-[#1C1917]">
+    <section id="testimonials" className="overflow-hidden border-b border-[#F1EADF] bg-[#F9F8F3] text-[#19251C]">
       <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-10 sm:px-6 sm:pb-16 sm:pt-12 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="flex items-center justify-center gap-2 text-sm font-extrabold text-[#B45309]">
+          <p className="flex items-center justify-center gap-2 text-sm font-extrabold text-[#075C25]">
             <span className="h-px w-8 bg-[#B45309]" aria-hidden="true" />
             Testimonials
             <span className="h-px w-8 bg-[#B45309]" aria-hidden="true" />
@@ -56,14 +56,14 @@ export function TestimonialsSection() {
           />
 
           <article className="relative rounded-2xl border border-[#F1EADF] border-t-[7px] border-t-[#FFAA0D] bg-white px-6 py-7 shadow-[0_28px_70px_-42px_rgba(28,25,23,0.55)] sm:px-9 sm:py-8">
-            <Quote className="h-9 w-9 fill-[#FFF3D6] text-[#B45309]" aria-hidden="true" />
+            <Quote className="h-9 w-9 fill-[#FFF3D6] text-[#075C25]" aria-hidden="true" />
             <blockquote className="mt-3 font-display text-lg font-semibold leading-relaxed text-[#3F3A34] sm:text-2xl">
               “{featured.quote}”
             </blockquote>
 
             <div className="mt-6 flex flex-col gap-3 border-t border-[#F1EADF] pt-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <span className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-[#1C1917] font-display text-sm font-extrabold text-[#FFAA0D]">
+                <span className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-[#075C25] font-display text-sm font-extrabold text-[#FF8000]">
                   {featured.initials}
                 </span>
                 <div>
@@ -95,7 +95,7 @@ export function TestimonialsSection() {
                 “{testimonial.quote}”
               </blockquote>
               <div className="mt-4 flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFF3D6] font-display text-xs font-extrabold text-[#8B5A00]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EAF4E8] font-display text-xs font-extrabold text-[#8B5A00]">
                   {testimonial.initials}
                 </span>
                 <div>

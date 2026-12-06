@@ -9,7 +9,7 @@ interface Props {
   whatsappDisplay: string;
 }
 
-const linkClass = 'text-white/85 transition hover:text-[#FFAA0D]';
+const linkClass = 'text-white/85 transition hover:text-[#FF8000]';
 
 export function SiteFooter({
   onNavigate,
@@ -18,13 +18,13 @@ export function SiteFooter({
   whatsappDisplay,
 }: Props) {
   return (
-    <footer className="bg-[#14221B] text-white">
+    <footer className="bg-[#03421C] text-white">
       <div className="mx-auto max-w-[1200px] px-4 pb-7 pt-12 sm:px-6 sm:pb-8 sm:pt-14 lg:px-8 lg:pt-16">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:gap-12">
           <div className="max-w-sm">
             <button type="button" onClick={() => onNavigate('storefront', 'top')} className="inline-flex items-center gap-2 font-display text-xl font-extrabold tracking-tight">
               <span className="h-4 w-4 rounded-full bg-[#DC2626]" aria-hidden="true" />
-              <span>MarketMadeEasy<span className="text-[#FFAA0D]">Abj</span></span>
+              <span>MarketMadeEasy<span className="text-[#FF8000]">Abj</span></span>
             </button>
             <p className="mt-4 max-w-xs text-sm leading-6 text-white/70">
               Fresh Abuja market shopping, carefully sourced and delivered from our Apo hub to your doorstep.
@@ -66,7 +66,7 @@ export function SiteFooter({
 function FooterGroup({ title, label, children }: { title: string; label: string; children: ReactNode }) {
   return (
     <div>
-      <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#FFAA0D]">{title}</h2>
+      <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#FF8000]">{title}</h2>
       <nav aria-label={label} className="mt-4 flex flex-col items-start gap-3 text-sm">{children}</nav>
     </div>
   );

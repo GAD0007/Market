@@ -91,7 +91,7 @@ export function LoginModal({
           <div className="mt-5 space-y-4">
             <div className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#14221B] font-display text-sm font-bold text-white">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#03421C] font-display text-sm font-bold text-white">
                   {(user.displayName || user.email || 'M')[0].toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -134,7 +134,7 @@ export function LoginModal({
                     onClose();
                     onOpenAdminDashboard();
                   }}
-                  className="min-h-[42px] rounded-lg bg-[#14221B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#273830]"
+                  className="min-h-[42px] rounded-lg bg-[#03421C] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#273830]"
                 >
                   Admin Dashboard
                 </button>
@@ -207,7 +207,7 @@ export function LoginModal({
 
             <p className="text-xs leading-relaxed text-[#71717A]">
               Admin &amp; Dispatch Console access is automatically enabled for{' '}
-              <span className="font-mono text-[#14221B]">{BOOTSTRAPPED_ADMIN_EMAIL}</span> and
+              <span className="font-sans text-[#14221B]">{BOOTSTRAPPED_ADMIN_EMAIL}</span> and
               authorized team UIDs.
             </p>
           </div>
