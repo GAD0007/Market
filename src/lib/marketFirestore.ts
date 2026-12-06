@@ -4,14 +4,14 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import type { MarketProduct } from '../data/marketData';
+import { resolveProductImage, type MarketProduct } from '../data/marketData';
 
 export type OrderStatus = 'pending_approval' | 'awaiting_payment' | 'pending_sourcing' | 'sourcing_in_market' | 'out_for_delivery' | 'delivered' | 'cancelled';
 export type ApiTimestamp = Timestamp;
 export interface ShoppingListLineItem { productId?: string; name: string; unit: string; quantity: number; priceNgn: number; isCustom?: boolean; details?: string }
 export interface SavedShoppingList { id: string; ownerId: string; title: string; districtId: string; items: ShoppingListLineItem[]; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
 export interface UserPrivateProfile { ownerId: string; fullName: string; phone: string; defaultDistrictId: string; defaultAddress: string; updatedAt?: ApiTimestamp | null }
-export interface FirestoreMarketOrder { id: string; orderCode: string; ownerId: string; customerName: string; phone: string; districtId: string; districtName: string; assignedBike: string; assignedShopperName: string; address: string; scheduleType: 'Same-Day Dispatch' | 'Scheduled Delivery'; scheduleSlot: string; items: ShoppingListLineItem[]; subtotalNgn: number; serviceChargeNgn: number; totalNgn?: number; estimatedTotalNgn?: number; serverTotalNgn?: number; notes: string; status: OrderStatus; paymentStatus?: 'unpaid' | 'pending' | 'paid' | 'failed'; paymentReference?: string; cancelledByUid?: string; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
+export interface FirestoreMarketOrder { id: string; orderCode: string; ownerId: string; customerName: string; phone: string; districtId: string; districtName: string; assignedBike: string; assignedShopperName: string; address: string; scheduleType: 'Same-Day Dispatch' | 'Scheduled Delivery'; scheduleSlot: string; items: ShoppingListLineItem[]; subtotalNgn: number; serviceChargeNgn: number; totalNgn?: number; estimatedTotalNgn?: number; serverTotalNgn?: number; notes: string; status: OrderStatus; paymentStatus?: 'unpaid' | 'pending' | 'paid' | 'failed'; paymentReference?: string; cancelledByUid?: string; adminViewedAt?: ApiTimestamp | null; paymentPendingAt?: ApiTimestamp | null; paymentConfirmedAt?: ApiTimestamp | null; paymentFailedAt?: ApiTimestamp | null; pendingSourcingAt?: ApiTimestamp | null; sourcingStartedAt?: ApiTimestamp | null; outForDeliveryAt?: ApiTimestamp | null; deliveredAt?: ApiTimestamp | null; cancelledAt?: ApiTimestamp | null; statusChangedAt?: ApiTimestamp | null; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
 export interface MarketShopper { id: string; name: string; roleLabel: 'Market Boy' | 'Market Girl'; marketLocation: string; specialty: string; bikeCode: string; isAvailable: boolean; updatedAt?: ApiTimestamp | null }
 export interface CustomSpottedItem { id: string; name: string; unit: string; priceNgn: number }
 export interface CameraSession { id: string; shopperId: string; shopperName: string; shopperRole: 'Market Boy' | 'Market Girl'; marketLocation: string; title: string; status: 'live' | 'ended'; featuredProductIds: string[]; customSpottedItems: CustomSpottedItem[]; createdByUid: string; createdAt?: ApiTimestamp | null; updatedAt?: ApiTimestamp | null }
@@ -52,7 +52,7 @@ export function mergeMarketProducts(defaults: MarketProduct[], firestoreDocs: Fi
       priceNgn: typeof override.priceNgn === 'number' ? override.priceNgn : base.priceNgn,
       marketSource: override.marketSource || base.marketSource,
       note: override.note ?? base.note,
-      image: override.image || base.image,
+      image: resolveProductImage(override.image, override.category || base.category, base.image),
       isAvailable: override.isAvailable !== false,
       isOverridden: true,
       isCustomProduct: false,
@@ -68,7 +68,7 @@ const addedProducts: MergedMarketProduct[] = firestoreDocs
     priceNgn: item.priceNgn,
     marketSource: item.marketSource || 'Abuja Market',
     note: item.note || '',
-    image: item.image || '',
+    image: resolveProductImage(item.image, item.category),
     isAvailable: item.isAvailable !== false,
     isOverridden: true,
     isCustomProduct: true,
@@ -84,8 +84,19 @@ export async function deleteShoppingList(id: string) { await deleteDoc(doc(db, '
 export function subscribeCustomerOrders(uid: string, onData: (items: FirestoreMarketOrder[]) => void) { return subscribe<FirestoreMarketOrder>('orders', onData, where('ownerId', '==', uid)); }
 export function subscribeAllOrdersAdmin(onData: (items: FirestoreMarketOrder[]) => void) { return subscribe<FirestoreMarketOrder>('orders', onData); }
 export async function createMarketOrder(uid: string, order: Omit<FirestoreMarketOrder, 'id' | 'ownerId' | 'status' | 'assignedShopperName' | 'createdAt' | 'updatedAt' | 'totalNgn'>) { const result = await addDoc(collection(db, 'orders'), { ...order, ownerId: uid, status: 'pending_approval', assignedShopperName: '', paymentStatus: 'unpaid', totalNgn: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }); return result.id; }
-export async function cancelCustomerOrder(id: string, uid: string) { await updateDoc(doc(db, 'orders', id), { status: 'cancelled', cancelledByUid: uid, updatedAt: serverTimestamp() }); }
-export async function adminUpdateOrderDispatch(id: string, update: Partial<Pick<FirestoreMarketOrder, 'status' | 'assignedBike' | 'assignedShopperName'>>) { await updateDoc(doc(db, 'orders', id), { ...update, updatedAt: serverTimestamp() }); }
+export async function cancelCustomerOrder(id: string, uid: string) { const now = serverTimestamp(); await updateDoc(doc(db, 'orders', id), { status: 'cancelled', cancelledByUid: uid, cancelledAt: now, statusChangedAt: now, updatedAt: now }); }
+export async function adminUpdateOrderDispatch(id: string, update: Partial<Pick<FirestoreMarketOrder, 'status' | 'assignedBike' | 'assignedShopperName'>>) {
+  const now = serverTimestamp();
+  const statusTimestamps: Record<string, unknown> = {};
+  if (update.status === 'pending_sourcing') statusTimestamps.pendingSourcingAt = now;
+  if (update.status === 'sourcing_in_market') statusTimestamps.sourcingStartedAt = now;
+  if (update.status === 'out_for_delivery') statusTimestamps.outForDeliveryAt = now;
+  if (update.status === 'delivered') statusTimestamps.deliveredAt = now;
+  await updateDoc(doc(db, 'orders', id), { ...update, ...(update.status ? { statusChangedAt: now, ...statusTimestamps } : {}), updatedAt: now });
+}
+export async function markAdminOrderViewed(id: string) {
+  await updateDoc(doc(db, 'orders', id), { adminViewedAt: serverTimestamp() });
+}
 export function subscribeShoppers(onData: (items: MarketShopper[]) => void) { return subscribe<MarketShopper>('shoppers', onData); }
 export async function upsertShopper(id: string, shopper: Omit<MarketShopper, 'id' | 'updatedAt'>) { await setDoc(doc(db, 'shoppers', id), { ...shopper, updatedAt: serverTimestamp() }, { merge: true }); }
 export async function deleteShopper(id: string) { await deleteDoc(doc(db, 'shoppers', id)); }

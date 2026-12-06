@@ -9,7 +9,13 @@ async function call(path: string, orderId: string) {
     body: JSON.stringify({ orderId }),
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) { const error = new Error(body.error || 'Payment request failed.') as Error & { code?: string; totalNgn?: number }; error.code = body.code; error.totalNgn = body.totalNgn; throw error; }
+  if (!response.ok) {
+    const message = body.details ? `${body.error || 'Payment request failed.'} (${body.details})` : (body.error || 'Payment request failed.');
+    const error = new Error(message) as Error & { code?: string; totalNgn?: number };
+    error.code = body.code;
+    error.totalNgn = body.totalNgn;
+    throw error;
+  }
   return body as { cashierUrl?: string; status?: string; totalNgn?: number };
 }
 

@@ -36,7 +36,10 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(['cancelledByUid']);
       allow read: if isAdmin() || ownsExistingDocument();
       allow update: if (isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedBike', 'assignedShopperName', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'assignedBike', 'assignedShopperName', 'updatedAt', 'statusChangedAt',
+          'pendingSourcingAt', 'sourcingStartedAt', 'outForDeliveryAt', 'deliveredAt', 'adminViewedAt'
+        ])
         && (request.resource.data.status in ['pending_sourcing', 'sourcing_in_market', 'out_for_delivery', 'delivered']
           ? resource.data.paymentStatus == 'paid'
           : true)) || (ownsExistingDocument()
@@ -45,7 +48,9 @@ service cloud.firestore {
         && resource.data.status in ['pending_approval', 'awaiting_payment', 'pending_sourcing']
         && request.resource.data.status == 'cancelled'
         && request.resource.data.cancelledByUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledByUid', 'updatedAt']));
+        && request.resource.data.cancelledAt == request.time
+        && request.resource.data.statusChangedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledByUid', 'cancelledAt', 'statusChangedAt', 'updatedAt']));
       allow delete: if false;
       match /paymentAttempts/{attemptId} {
         allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid);

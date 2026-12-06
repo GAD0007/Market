@@ -40,7 +40,9 @@ import {
   subscribeStorefrontConfig,
 } from './lib/marketFirestore';
 
-const RECEIPTS_STORAGE_KEY = 'market_boys_receipts_v1';
+// v2 intentionally starts empty: checkout-created orders are not receipts
+// until the server confirms a successful payment.
+const RECEIPTS_STORAGE_KEY = 'market_boys_receipts_v2';
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>(() =>

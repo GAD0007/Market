@@ -64,6 +64,7 @@ import {
   updateMarketVideo,
   upsertAdminConnector,
   upsertShopper,
+  markAdminOrderViewed,
 } from '../lib/marketFirestore';
 import {
   extractYouTubeId,
@@ -82,7 +83,7 @@ interface AdminDashboardProps {
 }
 
 const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
-  { value: 'pending_approval', label: 'Awaiting Price Check' },
+  { value: 'pending_approval', label: 'Awaiting Payment' },
   { value: 'awaiting_payment', label: 'Awaiting Payment' },
   { value: 'pending_sourcing', label: 'Pending Sourcing' },
   { value: 'sourcing_in_market', label: 'Sourcing in Market' },
@@ -90,6 +91,22 @@ const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
   { value: 'delivered', label: 'Delivered' },
   { value: 'cancelled', label: 'Cancelled' },
 ];
+
+const ORDER_TIMELINE: { key: keyof FirestoreMarketOrder; label: string }[] = [
+  { key: 'createdAt', label: 'Order received' },
+  { key: 'paymentPendingAt', label: 'Payment started' },
+  { key: 'paymentConfirmedAt', label: 'Payment confirmed' },
+  { key: 'pendingSourcingAt', label: 'Ready for sourcing' },
+  { key: 'sourcingStartedAt', label: 'Sourcing started' },
+  { key: 'outForDeliveryAt', label: 'Out for delivery' },
+  { key: 'deliveredAt', label: 'Delivered' },
+  { key: 'cancelledAt', label: 'Cancelled' },
+];
+
+function orderTime(value: unknown) {
+  const timestamp = value as { toDate?: () => Date } | null | undefined;
+  return timestamp?.toDate?.().toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) || null;
+}
 
 export function AdminDashboard({
   user,
@@ -197,6 +214,10 @@ export function AdminDashboard({
 
   const filteredOrders = useMemo(() => {
     if (orderFilter === 'all') return orders;
+    if (orderFilter === 'new') return orders.filter((o) => !o.adminViewedAt);
+    if (orderFilter === 'awaiting_payment') {
+      return orders.filter((o) => o.status === 'pending_approval' || o.status === 'awaiting_payment');
+    }
     return orders.filter((o) => o.status === orderFilter);
   }, [orders, orderFilter]);
 
@@ -204,6 +225,18 @@ export function AdminDashboard({
     () => (selectedOrderId ? orders.find((o) => o.id === selectedOrderId) || null : null),
     [orders, selectedOrderId]
   );
+
+  async function openOrder(orderId: string) {
+    setSelectedOrderId(orderId);
+    const order = orders.find((item) => item.id === orderId);
+    if (!order?.adminViewedAt) {
+      try {
+        await markAdminOrderViewed(orderId);
+      } catch (error) {
+        console.error('Could not mark the order as viewed.', error);
+      }
+    }
+  }
 
   async function handleOrderStatusChange(
     orderId: string,
@@ -666,7 +699,9 @@ export function AdminDashboard({
             <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#E7E5E4] bg-white p-1">
               {[
                 { id: 'all', label: 'All' },
-                ...STATUS_OPTIONS.map((s) => ({ id: s.value, label: s.label })),
+                { id: 'new', label: `New${orders.filter((o) => !o.adminViewedAt).length ? ` (${orders.filter((o) => !o.adminViewedAt).length})` : ''}` },
+                { id: 'awaiting_payment', label: 'Awaiting Payment' },
+                ...STATUS_OPTIONS.filter((s) => !['pending_approval', 'awaiting_payment'].includes(s.value)).map((s) => ({ id: s.value, label: s.label })),
               ].map((opt) => (
                 <button
                   key={opt.id}
@@ -717,14 +752,14 @@ export function AdminDashboard({
                           if ((event.target as HTMLElement).closest('button, a, select, input')) {
                             return;
                           }
-                          setSelectedOrderId(order.id);
+                          void openOrder(order.id);
                         }}
                         className="cursor-pointer hover:bg-[#FAFAF8]"
                       >
                         <td className="px-4 py-3.5">
                           <button
                             type="button"
-                            onClick={() => setSelectedOrderId(order.id)}
+                            onClick={() => void openOrder(order.id)}
                             className="text-left font-mono font-semibold text-[#14221B] underline-offset-2 hover:text-[#DC2626] hover:underline"
                           >
                             #{order.orderCode} · {order.customerName}
@@ -733,6 +768,9 @@ export function AdminDashboard({
                             {order.phone} · {order.items.length}{' '}
                             {order.items.length === 1 ? 'item' : 'items'}
                           </p>
+                          {orderTime(order.createdAt) && (
+                            <p className="mt-1 text-[11px] text-[#A1A1AA]">Received {orderTime(order.createdAt)}</p>
+                          )}
                         </td>
                         <td className="px-4 py-3.5">
                           <p className="font-medium text-[#14221B]">{order.districtName}</p>
@@ -744,7 +782,6 @@ export function AdminDashboard({
                             value={order.assignedBike}
                             onChange={(e) =>
                               adminUpdateOrderDispatch(order.id, {
-                                status: order.status,
                                 assignedBike: e.target.value,
                                 assignedShopperName: order.assignedShopperName,
                               })
@@ -764,7 +801,6 @@ export function AdminDashboard({
                             value={order.assignedShopperName}
                             onChange={(e) =>
                               adminUpdateOrderDispatch(order.id, {
-                                status: order.status,
                                 assignedBike: order.assignedBike,
                                 assignedShopperName: e.target.value,
                               })
@@ -807,7 +843,7 @@ export function AdminDashboard({
                           <div className="mt-1 flex items-center justify-end gap-2.5">
                             <button
                               type="button"
-                              onClick={() => setSelectedOrderId(order.id)}
+                              onClick={() => void openOrder(order.id)}
                               className="inline-flex items-center gap-1 rounded-md border border-[#E7E5E4] bg-white px-2 py-1 text-[11px] font-semibold text-[#14221B] hover:border-[#14221B]"
                             >
                               <Eye className="h-3 w-3" aria-hidden="true" />
@@ -1853,6 +1889,22 @@ export function AdminDashboard({
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              <div className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#52525B]">Order timeline</h3>
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {ORDER_TIMELINE.map((event) => {
+                    const timestamp = orderTime(selectedOrder[event.key]);
+                    if (!timestamp) return null;
+                    return (
+                      <div key={event.key} className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-xs">
+                        <span className="font-medium text-[#52525B]">{event.label}</span>
+                        <span className="text-right font-mono text-[#14221B]">{timestamp}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Customer, Delivery & Schedule */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-3.5 text-xs">
@@ -1902,7 +1954,6 @@ export function AdminDashboard({
                     value={selectedOrder.assignedBike}
                     onChange={(e) =>
                       adminUpdateOrderDispatch(selectedOrder.id, {
-                        status: selectedOrder.status,
                         assignedBike: e.target.value,
                         assignedShopperName: selectedOrder.assignedShopperName,
                       })
@@ -1924,7 +1975,6 @@ export function AdminDashboard({
                     value={selectedOrder.assignedShopperName}
                     onChange={(e) =>
                       adminUpdateOrderDispatch(selectedOrder.id, {
-                        status: selectedOrder.status,
                         assignedBike: selectedOrder.assignedBike,
                         assignedShopperName: e.target.value,
                       })

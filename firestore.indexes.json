@@ -1,4 +1,12 @@
 {
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "paymentAttempts",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "reference", "order": "ASCENDING" }
+      ]
+    }
+  ],
   "fieldOverrides": []
 }

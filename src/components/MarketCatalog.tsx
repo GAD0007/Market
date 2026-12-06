@@ -166,6 +166,7 @@ export function MarketCatalog({
               const quantity = quantities[product.id] || 0;
               const inBag = quantity > 0;
               const isMeat = product.category === 'Proteins & Meat';
+              const fallbackImage = CATEGORY_IMAGES[product.category];
               return (
                 <li
                   key={product.id}
@@ -182,9 +183,13 @@ export function MarketCatalog({
                         alt={`${product.name}, ${product.unit}`}
                         loading="lazy"
                         referrerPolicy="no-referrer"
-                        onError={() =>
-                          setFailedImages((current) => ({ ...current, [product.id]: true }))
-                        }
+                        onError={(event) => {
+                          if (fallbackImage && product.image !== fallbackImage) {
+                            event.currentTarget.src = fallbackImage;
+                            return;
+                          }
+                          setFailedImages((current) => ({ ...current, [product.id]: true }));
+                        }}
                         className="h-full w-full object-cover"
                       />
                     ) : (

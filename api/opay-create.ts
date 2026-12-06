@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { authenticateCaller, CallerAuthenticationError, sendJson } from '../server/emailNotifications.js';
 import { getDb, calculateOrderTotal } from '../server/orderPricing.js';
@@ -22,17 +22,17 @@ export default async function handler(request: VercelRequest, response: VercelRe
     if (order.paymentStatus === 'paid') return sendJson(response, 409, { error: 'This order is already paid.', code: 'already_paid' });
     if (order.paymentStatus === 'pending') return sendJson(response, 409, { error: 'A payment is already pending for this order.', code: 'payment_pending' });
     const priced = await calculateOrderTotal(db, order);
-    const displayed = Number(order.estimatedTotalNgn);
-    await orderRef.set({ ...priced, serverTotalNgn: priced.totalNgn, updatedAt: Timestamp.now(), ...(displayed !== priced.totalNgn ? { estimatedTotalNgn: priced.totalNgn } : {}) }, { merge: true });
-    if (!Number.isFinite(displayed) || displayed !== priced.totalNgn) return sendJson(response, 409, { error: 'The order total changed. Review the updated total before paying.', code: 'total_changed', totalNgn: priced.totalNgn });
-    const reference = `MME-${orderId}-${randomUUID()}`;
+    await orderRef.set({ ...priced, serverTotalNgn: priced.totalNgn, estimatedTotalNgn: priced.totalNgn, updatedAt: Timestamp.now() }, { merge: true });
+    // OPay accepts references from 1 to 50 characters. Keep the order ID for
+    // traceability, but use a compact timestamp/random suffix for retries.
+    const reference = `MME-${orderId}-${Date.now().toString(36)}-${randomBytes(6).toString('hex')}`;
     const attemptRef = orderRef.collection('paymentAttempts').doc();
     await db.runTransaction(async (transaction) => {
       const fresh = await transaction.get(orderRef);
       const current = fresh.data() as any;
       if (current.paymentStatus === 'paid' || current.paymentStatus === 'pending') throw new Error('PAYMENT_STATE_CHANGED');
       transaction.set(attemptRef, { reference, amountKobo: priced.amountKobo, amountNgn: priced.totalNgn, currency: 'NGN', status: 'pending', createdAt: Timestamp.now(), updatedAt: Timestamp.now() });
-      transaction.update(orderRef, { status: 'awaiting_payment', paymentStatus: 'pending', paymentReference: reference, updatedAt: Timestamp.now() });
+      transaction.update(orderRef, { status: 'awaiting_payment', paymentStatus: 'pending', paymentReference: reference, paymentPendingAt: Timestamp.now(), statusChangedAt: Timestamp.now(), updatedAt: Timestamp.now() });
     });
     let opay: any;
     try {
@@ -46,5 +46,9 @@ export default async function handler(request: VercelRequest, response: VercelRe
     if (typeof cashierUrl !== 'string') throw new Error('OPay did not return a cashier URL.');
     await attemptRef.set({ cashierUrl, opayOrderNo: opay.data.orderNo || null, updatedAt: Timestamp.now() }, { merge: true });
     return sendJson(response, 200, { cashierUrl, reference, totalNgn: priced.totalNgn });
-  } catch (error) { console.error('OPay create failed', error); return sendJson(response, 500, { error: 'Unable to start OPay checkout.' }); }
+  } catch (error) {
+    console.error('OPay create failed', error);
+    const message = error instanceof Error ? error.message : 'Unknown payment error';
+    return sendJson(response, 500, { error: 'Unable to start OPay checkout.', code: 'opay_create_failed', details: message.slice(0, 240) });
+  }
 }

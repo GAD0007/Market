@@ -21,5 +21,9 @@ export default async function handler(request: VercelRequest, response: VercelRe
     if (order.paymentReference && order.paymentStatus !== 'paid') result = await settleOpayPayment(db, order.paymentReference, await queryCashierStatus(order.paymentReference));
     const fresh = (await orderRef.get()).data() as any;
     return sendJson(response, 200, { status: fresh?.paymentStatus || 'unpaid', orderStatus: fresh?.status, result: result?.result || null, totalNgn: fresh?.totalNgn || fresh?.serverTotalNgn || 0 });
-  } catch (error) { console.error('OPay status failed', error); return sendJson(response, 500, { error: 'Unable to check payment status.' }); }
+  } catch (error) {
+    console.error('OPay status failed', error);
+    const message = error instanceof Error ? error.message : 'Unknown payment status error';
+    return sendJson(response, 500, { error: 'Unable to check payment status.', details: message.slice(0, 240) });
+  }
 }

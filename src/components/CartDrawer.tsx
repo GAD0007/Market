@@ -26,7 +26,6 @@ import {
   getUserPrivateProfile,
 } from '../lib/marketFirestore';
 import { CustomMarketItem } from './MarketCatalog';
-import { notifyOrderEmailBestEffort } from '../lib/emailNotifications';
 import { createOpayCheckout } from '../lib/opay';
 
 export interface OrderReceipt {
@@ -285,53 +284,9 @@ export function CartDrawer({
           notes: notes.trim(),
       });
       let checkout;
-      try {
-        checkout = await createOpayCheckout(orderId);
-      } catch (error) {
-        const paymentError = error as Error & { code?: string; totalNgn?: number };
-        if (paymentError.code === 'total_changed' && paymentError.totalNgn) {
-          setPaymentNotice(`The confirmed total is now ${formatNaira(paymentError.totalNgn)}. Review the updated amount and press Pay at Checkout again.`);
-          return;
-        }
-        throw error;
-      }
+      checkout = await createOpayCheckout(orderId);
       if (!checkout.cashierUrl) throw new Error('OPay did not return a checkout URL.');
 
-      const receipt: OrderReceipt = {
-        orderId: orderCode,
-        createdAt: new Date().toLocaleString('en-NG', {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }),
-        customerName: customerName.trim() || user?.displayName || 'Abuja Customer',
-        phone: phone.trim() || 'Not provided',
-        districtName: district.name,
-        assignedBike: district.assignedBike,
-        address: address.trim() || `${district.name}, Abuja FCT`,
-        scheduleType,
-        scheduleSlot,
-        itemsSummary: [
-          ...catalogLines.map((i) => ({
-            name: i.name,
-            unit: i.unit,
-            quantity: i.quantity,
-            lineTotalNgn: i.lineTotalNgn,
-          })),
-          ...customItems.map((i) => ({
-            name: i.name,
-            unit: i.unit,
-            quantity: i.quantity,
-            lineTotalNgn: i.estimatedPriceNgn * i.quantity,
-          })),
-        ],
-        subtotalNgn,
-        serviceChargeNgn,
-        totalNgn: grandTotalNgn,
-        notes: notes.trim(),
-      };
-
-      onConfirmOrder(receipt);
-      setLatestConfirmed(receipt);
       window.location.assign(checkout.cashierUrl);
     } catch (error) {
       setPaymentNotice(error instanceof Error ? error.message : 'Unable to start payment. Please try again.');
@@ -855,7 +810,7 @@ export function CartDrawer({
                     disabled={isSavingOrder}
                     className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-[#14221B] px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#273830] disabled:opacity-50"
                   >
-                    {isSavingOrder ? 'Opening OPay...' : 'Pay at Checkout'}
+                      {isSavingOrder ? 'Opening OPay...' : 'Pay with OPay'}
                   </button>
                 </div>
               </div>

@@ -41,10 +41,11 @@ export async function settleOpayPayment(db: Firestore, reference: string, status
         paymentStatus: 'paid',
         paymentConfirmedAt: Timestamp.now(),
         status: currentOrder.status === 'awaiting_payment' ? 'pending_sourcing' : currentOrder.status,
+        ...(currentOrder.status === 'awaiting_payment' ? { pendingSourcingAt: Timestamp.now(), statusChangedAt: Timestamp.now() } : {}),
         updatedAt: Timestamp.now(),
       });
     } else if (currentOrder.paymentStatus !== 'paid') {
-      transaction.update(orderRef, { paymentStatus: nextAttemptStatus === 'pending' ? 'pending' : 'failed', updatedAt: Timestamp.now() });
+      transaction.update(orderRef, { paymentStatus: nextAttemptStatus === 'pending' ? 'pending' : 'failed', ...(nextAttemptStatus === 'failed' ? { paymentFailedAt: Timestamp.now() } : {}), updatedAt: Timestamp.now() });
     }
     void currentAttempt;
   });

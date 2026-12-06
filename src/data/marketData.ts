@@ -46,6 +46,37 @@ export const BUSINESS_TEL_HREF = 'tel:+2348144791463';
 
 export const HERO_IMAGE = heroMarketImg;
 
+export const CATEGORY_IMAGES: Record<Exclude<MarketCategory, 'All Items'>, string> = {
+  'Grains & Staples': grainsStaplesImg,
+  'Fresh Produce': freshProduceImg,
+  'Proteins & Meat': proteinsMeatImg,
+  'Oils & Spices': oilsSpicesImg,
+};
+
+/**
+ * Firestore overrides can contain an old bare filename from before Vite asset
+ * URLs were used. Resolve those known catalog images back to bundled assets.
+ */
+export function resolveProductImage(
+  image: string | undefined,
+  category: Exclude<MarketCategory, 'All Items'>,
+  fallback?: string,
+) {
+  const value = image?.trim();
+  if (!value) return fallback || CATEGORY_IMAGES[category];
+  if (/^(https?:|data:|blob:|\/)/i.test(value)) return value;
+
+  const filename = value.split(/[\\/]/).pop()?.toLowerCase();
+  const categoryImage = CATEGORY_IMAGES[category];
+  const knownAssetNames = new Set([
+    'cat_grains_staples_1794668232030.jpg',
+    'cat_fresh_produce_1794668232819.jpg',
+    'cat_proteins_meat_1794668233726.jpg',
+    'cat_oils_spices_1794668234252.jpg',
+  ]);
+  return filename && knownAssetNames.has(filename) ? categoryImage : value;
+}
+
 export const MARKET_CATEGORIES: MarketCategory[] = [
   'All Items',
   'Grains & Staples',

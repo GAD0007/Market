@@ -40,6 +40,11 @@ async function opayPost(path: string, body: Record<string, unknown>, bearer: str
   });
   const result = (await response.json().catch(() => ({}))) as Record<string, any>;
   if (!response.ok) throw new Error(`OPay request failed (${response.status}).`);
+  if (!['00000', '00'].includes(String(result.code))) {
+    const code = typeof result.code === 'string' ? result.code : 'unknown_code';
+    const message = typeof result.message === 'string' ? result.message : 'OPay rejected the request.';
+    throw new Error(`OPay rejected the request (${code}): ${message}`);
+  }
   return result;
 }
 
@@ -66,7 +71,9 @@ export function createCashierPayment(input: {
 }
 
 export function queryCashierStatus(reference: string) {
-  const body = { reference, country: COUNTRY };
+  // Keep the serialized field order aligned with OPay's documented Nigeria
+  // status examples because the HMAC is calculated over the JSON body.
+  const body = { country: COUNTRY, reference };
   // OPay documents SHA-512 HMAC for server API request signatures.
   return opayPost('/api/v1/international/cashier/status', body, hmac('sha512', required('OPAY_SECRET_KEY'), JSON.stringify(body)));
 }
