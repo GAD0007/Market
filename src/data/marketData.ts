@@ -64,8 +64,6 @@ export function resolveProductImage(
 ) {
   const value = image?.trim();
   if (!value) return fallback || CATEGORY_IMAGES[category];
-  if (/^(https?:|data:|blob:|\/)/i.test(value)) return value;
-
   const filename = value.split(/[\\/]/).pop()?.toLowerCase();
   const categoryImage = CATEGORY_IMAGES[category];
   const knownAssetNames = new Set([
@@ -74,7 +72,12 @@ export function resolveProductImage(
     'cat_proteins_meat_1794668233726.jpg',
     'cat_oils_spices_1794668234252.jpg',
   ]);
-  return filename && knownAssetNames.has(filename) ? categoryImage : value;
+  if (filename && knownAssetNames.has(filename)) return categoryImage;
+
+  // Keep real hosted uploads and absolute URLs intact. The known stale asset
+  // paths above are intentionally handled before this check.
+  if (/^(https?:|data:|blob:|\/)/i.test(value)) return value;
+  return value;
 }
 
 export const MARKET_CATEGORIES: MarketCategory[] = [
