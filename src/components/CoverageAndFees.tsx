@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Bike, MapPin } from 'lucide-react';
 import {
   ABUJA_DISTRICTS,
@@ -5,6 +6,8 @@ import {
   BIKE_FLEET,
   formatNaira,
 } from '../data/marketData';
+import { DELIVERY_CHARGES } from '../data/marketPricing';
+import { subscribeDeliveryPricing } from '../lib/marketFirestore';
 
 interface CoverageAndFeesProps {
   selectedDistrictId: string;
@@ -17,6 +20,8 @@ export function CoverageAndFees({
   onSelectDistrict,
   onOpenBag,
 }: CoverageAndFeesProps) {
+  const [deliveryPricing, setDeliveryPricing] = useState(DELIVERY_CHARGES);
+  useEffect(() => subscribeDeliveryPricing((pricing) => setDeliveryPricing({ bike: pricing.bike, bus: pricing.bus })), []);
   const activeDistrict: AbujaDistrict =
     ABUJA_DISTRICTS.find((d) => d.id === selectedDistrictId) || ABUJA_DISTRICTS[0];
 
@@ -65,7 +70,7 @@ export function CoverageAndFees({
                           isSelected ? 'text-[#19251C]' : 'text-[#52525B]'
                         }`}
                       >
-                        {formatNaira(district.serviceChargeNgn)} · {district.distanceFromApoKm} km
+                        Bike {formatNaira(deliveryPricing.bike[district.id])} / Bus {formatNaira(deliveryPricing.bus[district.id])} · {district.distanceFromApoKm} km
                       </span>
                     </button>
                   );
@@ -95,7 +100,7 @@ export function CoverageAndFees({
                     <div className="text-left sm:text-right">
                       <p className="text-xs text-[#71717A]">Service Charge</p>
                       <p className="font-sans text-xl font-semibold tabular-nums text-[#14221B]">
-                        {formatNaira(activeDistrict.serviceChargeNgn)}
+                        Bike {formatNaira(deliveryPricing.bike[activeDistrict.id])} / Bus {formatNaira(deliveryPricing.bus[activeDistrict.id])}
                       </p>
                     </div>
                     <button

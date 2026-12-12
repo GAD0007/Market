@@ -57,19 +57,23 @@ export async function settleOpayPayment(db: Firestore, reference: string, status
 async function sendPaymentConfirmationEmails(db: Firestore, orderId: string, order: any) {
   const code = typeof order.orderCode === 'string' ? order.orderCode : orderId;
   const total = `NGN ${Number(order.totalNgn || order.serverTotalNgn || 0).toLocaleString('en-NG')}`;
+  const items = Array.isArray(order.items) && order.items.length
+    ? order.items.map((item: any) => `- ${item.quantity || 0}x ${item.name || 'Unnamed item'} (${item.unit || 'unit'}) — NGN ${Number((item.priceNgn || 0) * (item.quantity || 0)).toLocaleString('en-NG')}${item.details ? ` — Note: ${item.details}` : ''}`)
+    : ['No item details were recorded.'];
+  const itemSummary = ['ITEMS:', ...items, '', `Subtotal: NGN ${Number(order.subtotalNgn || 0).toLocaleString('en-NG')}`, `Delivery / service charge: NGN ${Number(order.serviceChargeNgn || 0).toLocaleString('en-NG')}`, `Total: ${total}`];
   await deliverNotification({
     db, resourceType: 'order', resourceId: orderId, event: 'payment_confirmed', recipientType: 'customer',
     prepareMessage: async () => {
       const { getAuth } = await import('firebase-admin/auth');
       const customer = await getAuth().getUser(order.ownerId);
-      const text = [`Hello ${order.customerName || customer.displayName || 'Customer'},`, '', `Your MarketMadeEasyAbj order ${code} has been received and payment confirmed.`, `Amount paid: ${total}.`, 'We will now begin sourcing your order.'].join('\n');
+      const text = [`Hello ${order.customerName || customer.displayName || 'Customer'},`, '', `Your MarketMadeEasyAbj order ${code} has been received and payment confirmed.`, `Delivery method: ${order.deliveryMethod === 'bus' ? 'Bus' : 'Bike'}.`, `Amount paid: ${total}.`, '', ...itemSummary, '', 'We will now begin sourcing your order.'].join('\n');
       return { recipients: customer.email ? [customer.email] : [], subject: `Payment confirmed for order ${code}`, text, html: textToHtml(text) };
     },
   });
   await deliverNotification({
     db, resourceType: 'order', resourceId: orderId, event: 'new_order_payment_confirmed', recipientType: 'admin',
     prepareMessage: async () => {
-      const text = [`Payment confirmed for order ${code}.`, `Customer: ${order.customerName}`, `Total: ${total}`, `Area: ${order.districtName}`, `Phone: ${order.phone}`].join('\n');
+      const text = [`Payment confirmed for order ${code}.`, `Customer: ${order.customerName}`, `Total: ${total}`, `Area: ${order.districtName}`, `Delivery method: ${order.deliveryMethod === 'bus' ? 'Bus' : 'Bike'}`, `Phone: ${order.phone}`, '', ...itemSummary].join('\n');
       const url = adminConsoleUrl();
       return { recipients: adminRecipients(), subject: `Paid order ${code} ready for sourcing`, text, html: `${textToHtml(text)}<p><a href="${escapeHtml(url)}">Open Admin Console</a></p>` };
     },

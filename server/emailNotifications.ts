@@ -9,6 +9,10 @@ const SENDING_LEASE_MS = 60_000;
 export interface AuthenticatedCaller {
   decoded: DecodedIdToken;
   isAdmin: boolean;
+  marketIds: string[];
+  canManageProducts: boolean;
+  canManageOrders: boolean;
+  canManageCameras: boolean;
 }
 
 export interface EmailMessage {
@@ -78,7 +82,16 @@ export async function authenticateCaller(
     decoded.email_verified === true &&
     decoded.email?.toLowerCase() === 'ojimbaejike@gmail.com';
 
-  return { decoded, isAdmin: isBootstrapAdmin || grant.exists };
+  const grantData = grant.data() || {};
+  const isMarketAdmin = grant.exists && grantData.role === 'market_admin';
+  return {
+    decoded,
+    isAdmin: isBootstrapAdmin || isMarketAdmin,
+    marketIds: isBootstrapAdmin ? [] : (Array.isArray(grantData.marketIds) ? grantData.marketIds.filter((id): id is string => typeof id === 'string') : []),
+    canManageProducts: isBootstrapAdmin || grantData.canManageProducts === true,
+    canManageOrders: isBootstrapAdmin || grantData.canManageOrders === true,
+    canManageCameras: isBootstrapAdmin || grantData.canManageCameras === true,
+  };
 }
 
 function notificationDocumentId(

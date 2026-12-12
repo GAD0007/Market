@@ -5,6 +5,7 @@ import {
   Check,
   Clock,
   Copy,
+  DollarSign,
   Eye,
   EyeOff,
   Film,
@@ -22,9 +23,10 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { User } from '../lib/auth';
+import { AdminAccess, User } from '../lib/auth';
 import {
   ABUJA_MARKET_HUBS,
+  ABUJA_DISTRICTS,
   BIKE_FLEET,
   DEFAULT_ABUJA_CAMERA_CHANNELS,
   formatNaira,
@@ -43,6 +45,7 @@ import {
   OrderStatus,
   StorefrontConfig,
   VideoCallDoc,
+  DeliveryPricing,
   adminUpdateOrderDispatch,
   createCameraSession,
   createMarketVideo,
@@ -51,14 +54,17 @@ import {
   grantAdminRole,
   revokeAdminRole,
   saveStorefrontConfig,
+  saveDeliveryPricing,
   seedDefaultConnectorsIfEmpty,
   seedDefaultShoppersIfEmpty,
   subscribeAdminConnectors,
   subscribeAdminGrants,
   subscribeAdminVideoCalls,
   subscribeAllOrdersAdmin,
+  subscribeMarketOrders,
   subscribeCameraSessions,
   subscribeMarketVideos,
+  subscribeDeliveryPricing,
   subscribeShoppers,
   updateCameraSession,
   updateMarketVideo,
@@ -76,6 +82,7 @@ import { notifyOrderEmailBestEffort } from '../lib/emailNotifications';
 interface AdminDashboardProps {
   user: User | null;
   isAdmin: boolean;
+  adminAccess: AdminAccess | null;
   products: MergedMarketProduct[];
   storefrontConfig: StorefrontConfig | null;
   onOpenLogin: () => void;
@@ -111,13 +118,14 @@ function orderTime(value: unknown) {
 export function AdminDashboard({
   user,
   isAdmin,
+  adminAccess,
   products,
   storefrontConfig,
   onOpenLogin,
   onOpenShopperCameraModal,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<
-    'dispatch' | 'catalog' | 'cameras' | 'videos' | 'connectors' | 'roles'
+    'dispatch' | 'catalog' | 'cameras' | 'videos' | 'connectors' | 'pricing' | 'roles'
   >('dispatch');
   const [orders, setOrders] = useState<FirestoreMarketOrder[]>([]);
   const [shoppers, setShoppers] = useState<MarketShopper[]>([]);
@@ -126,7 +134,20 @@ export function AdminDashboard({
   const [videoCalls, setVideoCalls] = useState<VideoCallDoc[]>([]);
   const [connectors, setConnectors] = useState<AdminConnector[]>([]);
   const [adminGrants, setAdminGrants] = useState<AdminGrant[]>([]);
+  const [deliveryPricing, setDeliveryPricing] = useState<DeliveryPricing>({ bike: {}, bus: {} });
+  const [pricingSaving, setPricingSaving] = useState(false);
+  const [pricingNotice, setPricingNotice] = useState<string | null>(null);
   const [orderFilter, setOrderFilter] = useState<string>('all');
+  const availableMarkets = adminAccess?.role === 'super_admin'
+    ? ABUJA_MARKET_HUBS
+    : ABUJA_MARKET_HUBS.filter((market) => adminAccess?.marketIds.includes(market.id));
+  const [selectedMarketId, setSelectedMarketId] = useState('');
+
+  useEffect(() => {
+    if (!selectedMarketId || !availableMarkets.some((market) => market.id === selectedMarketId)) {
+      setSelectedMarketId(availableMarkets[0]?.id || '');
+    }
+  }, [adminAccess?.role, adminAccess?.marketIds.join(','), selectedMarketId]);
 
   // New Shopper form
   const [shopperName, setShopperName] = useState('');
@@ -188,7 +209,11 @@ export function AdminDashboard({
     seedDefaultShoppersIfEmpty().catch(() => {});
     seedDefaultConnectorsIfEmpty(user.uid).catch(() => {});
 
-    const unsubOrders = subscribeAllOrdersAdmin(setOrders);
+    const unsubOrders = adminAccess?.role === 'super_admin'
+      ? subscribeAllOrdersAdmin(setOrders)
+      : selectedMarketId
+        ? subscribeMarketOrders(selectedMarketId, setOrders)
+        : () => {};
     const unsubShoppers = subscribeShoppers((list) => {
       setShoppers(list);
       if (list.length > 0 && !camShopperId) {
@@ -199,7 +224,10 @@ export function AdminDashboard({
     const unsubVideos = subscribeMarketVideos(setMarketVideos);
     const unsubCalls = subscribeAdminVideoCalls(setVideoCalls);
     const unsubConnectors = subscribeAdminConnectors(setConnectors);
-    const unsubAdmins = subscribeAdminGrants(setAdminGrants);
+    const unsubPricing = subscribeDeliveryPricing(setDeliveryPricing);
+    const unsubAdmins = adminAccess?.role === 'super_admin'
+      ? subscribeAdminGrants(setAdminGrants)
+      : () => {};
 
     return () => {
       unsubOrders();
@@ -208,18 +236,51 @@ export function AdminDashboard({
       unsubVideos();
       unsubCalls();
       unsubConnectors();
+      unsubPricing();
       unsubAdmins();
     };
-  }, [user, isAdmin]);
+  }, [user, isAdmin, adminAccess?.role, selectedMarketId]);
 
-  const filteredOrders = useMemo(() => {
-    if (orderFilter === 'all') return orders;
-    if (orderFilter === 'new') return orders.filter((o) => !o.adminViewedAt);
-    if (orderFilter === 'awaiting_payment') {
-      return orders.filter((o) => o.status === 'pending_approval' || o.status === 'awaiting_payment');
+  async function handleSaveDeliveryPricing(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (adminAccess?.role !== 'super_admin' || !user) return;
+    setPricingSaving(true);
+    setPricingNotice(null);
+    try {
+      const toNumbers = (method: 'bike' | 'bus') => Object.fromEntries(
+        ABUJA_DISTRICTS.map((district) => [district.id, Math.max(0, Math.round(Number(deliveryPricing[method][district.id]) || 0))])
+      );
+      const nextPricing = { bike: toNumbers('bike'), bus: toNumbers('bus') };
+      await saveDeliveryPricing(user.uid, nextPricing);
+      setDeliveryPricing((current) => ({ ...current, ...nextPricing }));
+      setPricingNotice('Delivery prices saved. New checkouts will use these rates.');
+    } catch (error) {
+      setPricingNotice(error instanceof Error ? error.message : 'Could not save delivery prices.');
+    } finally {
+      setPricingSaving(false);
     }
-    return orders.filter((o) => o.status === orderFilter);
-  }, [orders, orderFilter]);
+  }
+
+  function updateDeliveryPrice(method: 'bike' | 'bus', districtId: string, value: string) {
+    setDeliveryPricing((current) => ({
+      ...current,
+      [method]: { ...current[method], [districtId]: Number(value) || 0 },
+    }));
+  }
+
+  const scopedShoppers = useMemo(() => shoppers.filter((shopper) => !selectedMarketId || shopper.marketId === selectedMarketId), [shoppers, selectedMarketId]);
+  const scopedCameras = useMemo(() => cameraSessions.filter((session) => !selectedMarketId || session.marketId === selectedMarketId), [cameraSessions, selectedMarketId]);
+  const scopedVideos = useMemo(() => marketVideos.filter((video) => !selectedMarketId || video.marketId === selectedMarketId), [marketVideos, selectedMarketId]);
+  const scopedCalls = useMemo(() => videoCalls.filter((call) => !selectedMarketId || cameraSessions.find((session) => session.id === call.sessionId)?.marketId === selectedMarketId), [videoCalls, cameraSessions, selectedMarketId]);
+  const filteredOrders = useMemo(() => {
+    const scoped = orders.filter((order) => !selectedMarketId || order.marketId === selectedMarketId);
+    if (orderFilter === 'all') return scoped;
+    if (orderFilter === 'new') return scoped.filter((o) => !o.adminViewedAt);
+    if (orderFilter === 'awaiting_payment') {
+      return scoped.filter((o) => o.status === 'pending_approval' || o.status === 'awaiting_payment');
+    }
+    return scoped.filter((o) => o.status === orderFilter);
+  }, [orders, orderFilter, selectedMarketId]);
 
   const selectedOrder = useMemo(
     () => (selectedOrderId ? orders.find((o) => o.id === selectedOrderId) || null : null),
@@ -374,6 +435,7 @@ export function AdminDashboard({
     if (!shopperName.trim()) return;
     const id = `shopper-${Date.now()}`;
     await upsertShopper(id, {
+      marketId: selectedMarketId,
       name: shopperName,
       roleLabel: shopperRole,
       marketLocation: shopperMarket,
@@ -411,6 +473,7 @@ export function AdminDashboard({
     const chosenMarket = camMarketLocation || shopper.marketLocation;
 
     const newSessionId = await createCameraSession(user.uid, {
+      marketId: selectedMarketId,
       shopperId: shopper.id,
       shopperName: shopper.name,
       shopperRole: shopper.roleLabel,
@@ -449,6 +512,7 @@ export function AdminDashboard({
       for (const preset of DEFAULT_ABUJA_CAMERA_CHANNELS) {
         if (existingLiveMarkets.has(preset.marketLocation.toLowerCase())) continue;
         await createCameraSession(user.uid, {
+          marketId: preset.marketId,
           shopperId: preset.shopperId,
           shopperName: preset.shopperName,
           shopperRole: preset.shopperRole,
@@ -534,7 +598,7 @@ export function AdminDashboard({
   async function handleGrantAdmin(e: FormEvent) {
     e.preventDefault();
     if (!user || !grantUid.trim() || !grantEmail.trim()) return;
-    await grantAdminRole(grantUid.trim(), grantEmail.trim(), user.uid);
+    await grantAdminRole(grantUid.trim(), grantEmail.trim(), user.uid, selectedMarketId ? [selectedMarketId] : []);
     setGrantUid('');
     setGrantEmail('');
   }
@@ -609,8 +673,8 @@ export function AdminDashboard({
   }
 
   const previewNewVideoId = extractYouTubeId(videoUrl);
-  const liveSessions = cameraSessions.filter((s) => s.status === 'live');
-  const ringingCalls = videoCalls.filter((c) => c.status === 'ringing' || c.status === 'active');
+  const liveSessions = scopedCameras.filter((s) => s.status === 'live');
+  const ringingCalls = scopedCalls.filter((c) => c.status === 'ringing' || c.status === 'active');
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8">
@@ -634,9 +698,10 @@ export function AdminDashboard({
                 label: `Shoppers & Cameras (${ringingCalls.length > 0 ? `${ringingCalls.length} Call` : liveSessions.length})`,
                 icon: Video,
               },
-              { id: 'videos', label: `Market Videos (${marketVideos.length})`, icon: Film },
+              { id: 'videos', label: `Market Videos (${scopedVideos.length})`, icon: Film },
               { id: 'connectors', label: `Connectors (${connectors.length})`, icon: Plug },
-              { id: 'roles', label: 'Users & Roles', icon: Users },
+              ...(adminAccess?.role === 'super_admin' ? [{ id: 'pricing' as const, label: 'Delivery Prices', icon: DollarSign }] : []),
+              ...(adminAccess?.role === 'super_admin' ? [{ id: 'roles' as const, label: 'Users & Roles', icon: Users }] : []),
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -658,6 +723,16 @@ export function AdminDashboard({
             );
           })}
         </div>
+        <label className="text-xs font-semibold text-[#52525B]">
+          Working market
+          <select
+            value={selectedMarketId}
+            onChange={(event) => setSelectedMarketId(event.target.value)}
+            className="mt-1 block min-w-56 rounded-lg border border-[#D6D3D1] bg-white px-3 py-2 text-sm font-medium text-[#14221B]"
+          >
+            {availableMarkets.map((market) => <option key={market.id} value={market.id}>{market.name}</option>)}
+          </select>
+        </label>
       </div>
 
       {/* KPI Strip */}
@@ -808,7 +883,7 @@ export function AdminDashboard({
                             className="rounded-md border border-[#D6D3D1] bg-white px-2 py-1.5 text-xs text-[#14221B]"
                           >
                             <option value="Unassigned (Apo Desk)">Unassigned (Apo Desk)</option>
-                            {shoppers.map((s) => (
+                            {scopedShoppers.map((s) => (
                               <option key={s.id} value={`${s.name} (${s.roleLabel})`}>
                                 {s.name} ({s.roleLabel})
                               </option>
@@ -1001,7 +1076,7 @@ export function AdminDashboard({
               </h2>
 
               <div className="mt-4 divide-y divide-[#E7E5E4] border-y border-[#E7E5E4]">
-                {shoppers.map((s) => (
+                {scopedShoppers.map((s) => (
                   <div key={s.id} className="flex items-center justify-between gap-3 py-3 text-xs">
                     <div>
                       <p className="font-semibold text-[#14221B]">
@@ -1126,7 +1201,7 @@ export function AdminDashboard({
                     onChange={(e) => setCamShopperId(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-[#D6D3D1] bg-white px-3 py-2 text-xs text-[#14221B]"
                   >
-                    {shoppers.map((s) => (
+                    {scopedShoppers.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name} ({s.roleLabel} · {s.marketLocation})
                       </option>
@@ -1470,9 +1545,8 @@ export function AdminDashboard({
               Authorized Admin &amp; Camera Operators
             </h2>
             <p className="mt-1 text-xs text-[#52525B]">
-              Primary Admin ({BOOTSTRAPPED_ADMIN_EMAIL}) has permanent access. Add Market Boys
-              &amp; Girls or dispatch managers below by their account ID so they can broadcast
-              live cameras and manage Abuja dispatch.
+              Primary Admin ({BOOTSTRAPPED_ADMIN_EMAIL}) has permanent access. Market admins are
+              assigned to the currently selected market and must already have a Firebase account.
             </p>
 
             <div className="mt-4 divide-y divide-[#E7E5E4] border-y border-[#E7E5E4]">
@@ -1553,9 +1627,42 @@ export function AdminDashboard({
       {activeTab === 'catalog' && (
         <AdminCatalogManager
           userUid={user.uid}
+          marketId={selectedMarketId}
           products={products}
           storefrontConfig={storefrontConfig}
         />
+      )}
+
+      {activeTab === 'pricing' && adminAccess?.role === 'super_admin' && (
+        <form onSubmit={handleSaveDeliveryPricing} className="mt-8 rounded-xl border border-[#E7E5E4] bg-white p-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#14221B]">Delivery Prices</h2>
+              <p className="mt-1 text-xs text-[#52525B]">These prices are used for both customer checkout and server payment verification.</p>
+            </div>
+            <button type="submit" disabled={pricingSaving} className="rounded-lg bg-[#14221B] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+              {pricingSaving ? 'Saving…' : 'Save Delivery Prices'}
+            </button>
+          </div>
+          {pricingNotice && <p className="mt-3 rounded-lg bg-[#F0FDF4] px-3 py-2 text-xs font-medium text-[#166534]">{pricingNotice}</p>}
+          <div className="mt-6 overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left text-xs">
+              <thead><tr className="border-b border-[#E7E5E4] text-[#71717A]"><th className="px-2 py-3">District</th><th className="px-2 py-3">Bike (NGN)</th><th className="px-2 py-3">Bus (NGN)</th></tr></thead>
+              <tbody>
+                {ABUJA_DISTRICTS.map((district) => (
+                  <tr key={district.id} className="border-b border-[#F1F0EE]">
+                    <td className="px-2 py-3 font-semibold text-[#14221B]">{district.name}</td>
+                    {(['bike', 'bus'] as const).map((method) => (
+                      <td key={method} className="px-2 py-2">
+                        <input type="number" min="0" step="100" value={deliveryPricing[method][district.id] ?? 0} onChange={(event) => updateDeliveryPrice(method, district.id, event.target.value)} className="w-36 rounded-lg border border-[#D6D3D1] px-3 py-2" />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </form>
       )}
 
       {/* TAB: MARKET VIDEOS */}
@@ -1665,18 +1772,18 @@ export function AdminDashboard({
           <div className="space-y-4 lg:col-span-7">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-[#14221B]">
-                Published &amp; Saved Market Videos ({marketVideos.length})
+                Published &amp; Saved Market Videos ({scopedVideos.length})
               </h2>
             </div>
 
-            {marketVideos.length === 0 ? (
+            {scopedVideos.length === 0 ? (
               <div className="rounded-xl border border-[#E7E5E4] bg-white p-8 text-center text-xs text-[#52525B]">
                 No YouTube videos added yet. Paste a YouTube link on the left to add your first
                 market video.
               </div>
             ) : (
               <div className="space-y-3">
-                {marketVideos.map((video) => {
+                {scopedVideos.map((video) => {
                   const isEditing = editingVideoId === video.id;
                   return (
                     <div
@@ -1982,7 +2089,7 @@ export function AdminDashboard({
                     className="mt-1 w-full rounded-lg border border-[#D6D3D1] bg-white px-2.5 py-1.5 text-xs text-[#14221B]"
                   >
                     <option value="Unassigned (Apo Desk)">Unassigned (Apo Desk)</option>
-                    {shoppers.map((s) => (
+                    {scopedShoppers.map((s) => (
                       <option key={s.id} value={`${s.name} (${s.roleLabel})`}>
                         {s.name} ({s.roleLabel})
                       </option>

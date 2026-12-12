@@ -19,11 +19,13 @@ import {
   MarketProduct,
   formatNaira,
 } from '../data/marketData';
+import { DELIVERY_CHARGES, type DeliveryMethod } from '../data/marketPricing';
 import {
   ShoppingListLineItem,
   createMarketOrder,
   createShoppingList,
   getUserPrivateProfile,
+  subscribeDeliveryPricing,
 } from '../lib/marketFirestore';
 import { CustomMarketItem } from './MarketCatalog';
 import { createOpayCheckout } from '../lib/opay';
@@ -35,6 +37,7 @@ export interface OrderReceipt {
   phone: string;
   districtName: string;
   assignedBike: string;
+  deliveryMethod?: DeliveryMethod;
   address: string;
   scheduleType: 'Same-Day Dispatch' | 'Scheduled Delivery';
   scheduleSlot: string;
@@ -115,6 +118,10 @@ export function CartDrawer({
   const [copiedMsg, setCopiedMsg] = useState(false);
   const [activeTab, setActiveTab] = useState<'bag' | 'receipts'>('bag');
   const [latestConfirmed, setLatestConfirmed] = useState<OrderReceipt | null>(null);
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('bike');
+  const [deliveryPricing, setDeliveryPricing] = useState(DELIVERY_CHARGES);
+
+  useEffect(() => subscribeDeliveryPricing((pricing) => setDeliveryPricing({ bike: pricing.bike, bus: pricing.bus })), []);
 
   const catalogLines = useMemo(() => {
     return products.filter((p) => (quantities[p.id] || 0) > 0).map((p) => {
@@ -145,7 +152,7 @@ export function CartDrawer({
 
   const district =
     ABUJA_DISTRICTS.find((d) => d.id === selectedDistrictId) || ABUJA_DISTRICTS[0];
-  const serviceChargeNgn = totalItemCount > 0 ? district.serviceChargeNgn : 0;
+  const serviceChargeNgn = totalItemCount > 0 ? deliveryPricing[deliveryMethod][district.id] : 0;
   const grandTotalNgn = subtotalNgn + serviceChargeNgn;
 
   const whatsappMessage = useMemo(() => {
@@ -171,7 +178,8 @@ export function CartDrawer({
     });
     lines.push('');
     lines.push(`*DELIVERY DETAILS:*`);
-    lines.push(`District: ${district.name} (${district.assignedBike})`);
+    lines.push(`District: ${district.name}`);
+    lines.push(`Delivery method: ${deliveryMethod === 'bike' ? 'Bike' : 'Bus'}`);
     lines.push(`Address: ${address.trim() || 'To be shared'}`);
     lines.push(`Schedule: ${scheduleType} (${scheduleSlot})`);
     lines.push(`Customer: ${customerName.trim() || 'Abuja Customer'} · ${phone.trim() || 'Phone pending'}`);
@@ -181,7 +189,7 @@ export function CartDrawer({
     lines.push('');
     lines.push(`*FEE BREAKDOWN:*`);
     lines.push(`Foodstuffs Est.: ${formatNaira(subtotalNgn)}`);
-    lines.push(`Service Charge (${district.name} · ${district.assignedBike}): ${formatNaira(serviceChargeNgn)}`);
+    lines.push(`${deliveryMethod === 'bike' ? 'Bike' : 'Bus'} Delivery Charge (${district.name}): ${formatNaira(serviceChargeNgn)}`);
     lines.push(`*Total Estimated: ${formatNaira(grandTotalNgn)}*`);
     return lines.join('\n');
   }, [
@@ -196,6 +204,7 @@ export function CartDrawer({
     notes,
     subtotalNgn,
     serviceChargeNgn,
+    deliveryMethod,
     grandTotalNgn,
   ]);
 
@@ -273,6 +282,7 @@ export function CartDrawer({
           phone: phone.trim() || '08000000000',
           districtId: district.id,
           districtName: district.name,
+          deliveryMethod,
           assignedBike: district.assignedBike,
           address: address.trim() || `${district.name}, Abuja FCT`,
           scheduleType,
@@ -437,7 +447,7 @@ export function CartDrawer({
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-[#52525B]">
-                    Service Charge ({latestConfirmed.districtName})
+                    {latestConfirmed.deliveryMethod === 'bus' ? 'Bus' : 'Bike'} Delivery Charge ({latestConfirmed.districtName})
                   </span>
                   <span className="font-sans tabular-nums">
                     {formatNaira(
@@ -632,10 +642,27 @@ export function CartDrawer({
                   >
                     {ABUJA_DISTRICTS.map((d) => (
                       <option key={d.id} value={d.id}>
-                        {d.name} — {formatNaira(d.serviceChargeNgn)} ({d.assignedBike})
+                    {d.name} — Bike {formatNaira(deliveryPricing.bike[d.id])} / Bus {formatNaira(deliveryPricing.bus[d.id])}
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <span className="block text-xs font-medium text-[#52525B]">Delivery Method</span>
+                  <div className="mt-1 grid grid-cols-2 gap-2">
+                    {(['bike', 'bus'] as const).map((method) => (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setDeliveryMethod(method)}
+                        className={`min-h-[48px] rounded-lg border px-3 py-2 text-left transition-colors ${deliveryMethod === method ? 'border-[#15803D] bg-[#F0FDF4] text-[#14532D]' : 'border-[#D6D3D1] bg-white text-[#52525B]'}`}
+                      >
+                        <span className="block text-xs font-bold">{method === 'bike' ? 'Bike delivery' : 'Bus delivery'}</span>
+                        <span className="mt-0.5 block text-[11px]">{formatNaira(deliveryPricing[method][district.id])} · {method === 'bike' ? 'Faster' : 'For larger/less urgent orders'}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
@@ -753,7 +780,7 @@ export function CartDrawer({
                 </div>
                 <div className="flex justify-between py-1 text-xs text-[#52525B]">
                   <span>
-                    Service Charge ({district.name} · {district.assignedBike})
+                    {deliveryMethod === 'bike' ? 'Bike' : 'Bus'} Delivery Charge ({district.name})
                   </span>
                   <span className="font-sans font-medium tabular-nums text-[#14221B]">
                     {formatNaira(serviceChargeNgn)}

@@ -7,15 +7,38 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.auth.token.email.lower() == 'ojimbaejike@gmail.com';
     }
+    function adminGrant() {
+      return get(/databases/$(database)/documents/adminGrants/$(request.auth.uid));
+    }
     function hasAdminGrant() {
-      return signedIn() && exists(/databases/$(database)/documents/adminGrants/$(request.auth.uid));
+      return signedIn() && exists(/databases/$(database)/documents/adminGrants/$(request.auth.uid))
+        && adminGrant().data.role == 'market_admin'
+        && adminGrant().data.canManageProducts is bool
+        && adminGrant().data.canManageOrders is bool
+        && adminGrant().data.canManageCameras is bool;
     }
     function isAdmin() { return isBootstrapAdmin() || hasAdminGrant(); }
+    function canManageProducts() { return isBootstrapAdmin() || (hasAdminGrant() && adminGrant().data.canManageProducts == true); }
+    function canManageOrders() { return isBootstrapAdmin() || (hasAdminGrant() && adminGrant().data.canManageOrders == true); }
+    function canManageCameras() { return isBootstrapAdmin() || (hasAdminGrant() && adminGrant().data.canManageCameras == true); }
+    function canAccessMarket(marketId) {
+      return isBootstrapAdmin() || (hasAdminGrant() && adminGrant().data.marketIds is list && marketId in adminGrant().data.marketIds);
+    }
+    function currentAdminChangedOnly() {
+      return request.resource.data.updatedByUid == request.auth.uid;
+    }
     function ownsExistingDocument() { return signedIn() && resource.data.ownerId == request.auth.uid; }
 
     match /storefront/{documentId} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+    match /settings/{documentId} {
+      allow read: if documentId == 'deliveryPricing';
+      allow write: if isBootstrapAdmin()
+        && documentId == 'deliveryPricing'
+        && request.resource.data.updatedByUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['bike', 'bus', 'updatedByUid', 'updatedAt']);
     }
     match /profiles/{uid} {
       allow read, create, update, delete: if signedIn() && request.auth.uid == uid
@@ -30,12 +53,14 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.status == 'pending_approval'
         && request.resource.data.paymentStatus == 'unpaid'
+        && request.resource.data.deliveryMethod in ['bike', 'bus']
         && request.resource.data.totalNgn == 0
         && request.resource.data.subtotalNgn == 0
         && request.resource.data.serviceChargeNgn == 0
         && !request.resource.data.keys().hasAny(['cancelledByUid']);
-      allow read: if isAdmin() || ownsExistingDocument();
-      allow update: if (isAdmin()
+      allow read: if ownsExistingDocument() || (isAdmin() && (!resource.data.keys().hasAny(['marketId']) || canAccessMarket(resource.data.marketId)));
+      allow update: if (canManageOrders()
+        && (!resource.data.keys().hasAny(['marketId']) || canAccessMarket(resource.data.marketId))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status', 'assignedBike', 'assignedShopperName', 'updatedAt', 'statusChangedAt',
           'pendingSourcingAt', 'sourcingStartedAt', 'outForDeliveryAt', 'deliveredAt', 'adminViewedAt'
@@ -59,19 +84,27 @@ service cloud.firestore {
     }
     match /shoppers/{shopperId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if canManageCameras()
+        && request.resource.data.marketId is string
+        && canAccessMarket(request.resource.data.marketId);
     }
     match /cameraSessions/{sessionId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if canManageCameras()
+        && request.resource.data.marketId is string
+        && canAccessMarket(request.resource.data.marketId);
     }
     match /marketVideos/{videoId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if canManageCameras()
+        && request.resource.data.marketId is string
+        && canAccessMarket(request.resource.data.marketId);
     }
     match /products/{productId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if canManageProducts() && currentAdminChangedOnly()
+        && (isBootstrapAdmin() || (request.resource.data.marketId is string && canAccessMarket(request.resource.data.marketId)));
+      allow delete: if canManageProducts() && (isBootstrapAdmin() || (resource.data.marketId is string && canAccessMarket(resource.data.marketId)));
     }
     match /videoCalls/{callId} {
       allow create: if signedIn()
@@ -103,7 +136,8 @@ service cloud.firestore {
     }
     match /adminGrants/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow list, create, update, delete: if isAdmin();
+      allow list: if isBootstrapAdmin();
+      allow create, update, delete: if isBootstrapAdmin();
     }
     match /emailNotifications/{notificationId} {
       allow read, write: if false;

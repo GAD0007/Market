@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { AccessToken } from 'livekit-server-sdk';
+import { AccessToken, TrackSource } from 'livekit-server-sdk';
 import { getFirebaseAdminApp } from '../server/firebaseAdmin.js';
 
 function sendJson(response: VercelResponse, statusCode: number, body: Record<string, unknown>) {
@@ -33,8 +33,16 @@ export default async function handler(request: VercelRequest, response: VercelRe
 
     const isBootstrapAdmin = decoded.email_verified === true && decoded.email?.toLowerCase() === 'ojimbaejike@gmail.com';
     const grant = await db.collection('adminGrants').doc(decoded.uid).get();
+    const grantData = grant.data();
     const isAdmin = isBootstrapAdmin || grant.exists;
-    if (mode === 'shopper' && !isAdmin) return sendJson(response, 403, { error: 'Only an authorized camera operator can broadcast.' });
+    const sessionMarketId = sessionSnapshot.data()?.marketId;
+    const hasCameraAccess = isBootstrapAdmin || (
+      grantData?.canManageCameras === true &&
+      Array.isArray(grantData.marketIds) &&
+      typeof sessionMarketId === 'string' &&
+      grantData.marketIds.includes(sessionMarketId)
+    );
+    if (mode === 'shopper' && !hasCameraAccess) return sendJson(response, 403, { error: 'You are not authorized to broadcast for this market.' });
 
     const livekitUrl = process.env.LIVEKIT_URL;
     const apiKey = process.env.LIVEKIT_API_KEY;
@@ -46,7 +54,15 @@ export default async function handler(request: VercelRequest, response: VercelRe
       name: decoded.name || decoded.email || decoded.uid,
       ttl: '10m',
     });
-    token.addGrant({ roomJoin: true, room: `camera-${sessionId}`, canPublish: mode === 'shopper', canSubscribe: true });
+    token.addGrant({
+      roomJoin: true,
+      room: `camera-${sessionId}`,
+      canPublish: true,
+      canPublishSources: mode === 'shopper'
+        ? [TrackSource.CAMERA, TrackSource.MICROPHONE]
+        : [TrackSource.MICROPHONE],
+      canSubscribe: true,
+    });
     return sendJson(response, 200, { serverUrl: livekitUrl, participantToken: await token.toJwt() });
   } catch (error) {
     console.error('LiveKit token request failed', error);

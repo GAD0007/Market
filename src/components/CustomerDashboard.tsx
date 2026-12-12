@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { User } from '../lib/auth';
 import { ABUJA_DISTRICTS, MARKET_PRODUCTS, MarketProduct, formatNaira } from '../data/marketData';
+import { DELIVERY_CHARGES } from '../data/marketPricing';
 import {
   CameraSession,
   CustomSpottedItem,
@@ -24,6 +25,7 @@ import {
   saveUserPrivateProfile,
   subscribeShoppers,
   subscribeUserShoppingLists,
+  subscribeDeliveryPricing,
 } from '../lib/marketFirestore';
 import { OrderReceipt } from './CartDrawer';
 import { LiveMarketCameras } from './LiveMarketCameras';
@@ -110,6 +112,8 @@ export function CustomerDashboard({
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [defaultDistrictId, setDefaultDistrictId] = useState(selectedDistrictId);
+  const [deliveryPricing, setDeliveryPricing] = useState(DELIVERY_CHARGES);
+  useEffect(() => subscribeDeliveryPricing((pricing) => setDeliveryPricing({ bike: pricing.bike, bus: pricing.bus })), []);
   const [defaultAddress, setDefaultAddress] = useState('');
   const [profileSaved, setProfileSaved] = useState(false);
 
@@ -587,7 +591,7 @@ export function CustomerDashboard({
               >
                 {ABUJA_DISTRICTS.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.name} — {formatNaira(d.serviceChargeNgn)} ({d.assignedBike})
+                    {d.name} — Bike {formatNaira(deliveryPricing.bike[d.id])} / Bus {formatNaira(deliveryPricing.bus[d.id])} ({d.assignedBike})
                   </option>
                 ))}
               </select>

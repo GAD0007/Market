@@ -39,6 +39,7 @@ export function PaymentReturn({ user }: { user: User | null }) {
               phone: order.phone || 'Not provided',
               districtName: order.districtName || order.districtId || 'Abuja',
               assignedBike: order.assignedBike || 'Dispatch team',
+              deliveryMethod: order.deliveryMethod || 'bike',
               address: order.address || '',
               scheduleType: order.scheduleType || 'Same-Day Dispatch',
               scheduleSlot: order.scheduleSlot || '',

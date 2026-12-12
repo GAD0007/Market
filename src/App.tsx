@@ -22,7 +22,7 @@ import {
   MARKET_PRODUCTS,
   WHATSAPP_BUSINESS_NUMBER,
 } from './data/marketData';
-import { checkIsAdminUser, subscribeAuth, testApiConnection } from './lib/auth';
+import { AdminAccess, getAdminAccess, subscribeAuth, testApiConnection } from './lib/auth';
 import {
   CameraSession,
   CustomSpottedItem,
@@ -50,6 +50,7 @@ export default function App() {
   );
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const isPaymentReturn = window.location.pathname === '/payment-return';
 
@@ -102,10 +103,12 @@ export default function App() {
           setCustomerOrders(ordersList);
           setIsLoadingOrders(false);
         });
-        const adminStatus = await checkIsAdminUser();
-        setIsAdmin(adminStatus);
+        const access = await getAdminAccess();
+        setAdminAccess(access);
+        setIsAdmin(Boolean(access));
       } else {
         setIsAdmin(false);
+        setAdminAccess(null);
         setCustomerOrders([]);
         setIsLoadingOrders(false);
       }
@@ -353,6 +356,7 @@ export default function App() {
           <AdminDashboard
             user={user}
             isAdmin={isAdmin}
+            adminAccess={adminAccess}
             products={allProducts}
             storefrontConfig={storefrontConfig}
             onOpenLogin={() => setIsLoginOpen(true)}

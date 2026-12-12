@@ -36,6 +36,7 @@ import {
 
 interface AdminCatalogManagerProps {
   userUid: string;
+  marketId: string;
   products: MergedMarketProduct[];
   storefrontConfig: StorefrontConfig | null;
 }
@@ -57,10 +58,11 @@ const DEFAULT_CATEGORY_IMAGES: Record<MarketProduct['category'], string> = {
 interface ProductRowProps {
   product: MergedMarketProduct;
   userUid: string;
+  marketId: string;
   cloudinary: CloudinarySettings;
 }
 
-function ProductEditorRow({ product, userUid, cloudinary }: ProductRowProps) {
+function ProductEditorRow({ product, userUid, marketId, cloudinary }: ProductRowProps) {
   const [name, setName] = useState(product.name);
   const [category, setCategory] = useState<MarketProduct['category']>(product.category);
   const [unit, setUnit] = useState(product.unit);
@@ -117,6 +119,7 @@ function ProductEditorRow({ product, userUid, cloudinary }: ProductRowProps) {
     setIsSaving(true);
     try {
       await upsertProductCatalogItem(product.id, userUid, {
+        marketId,
         name: name.trim(),
         category,
         unit: unit.trim(),
@@ -142,6 +145,7 @@ function ProductEditorRow({ product, userUid, cloudinary }: ProductRowProps) {
     setErrorMsg(null);
     try {
       await upsertProductCatalogItem(product.id, userUid, {
+        marketId,
         name: name.trim() || product.name,
         category,
         unit: unit.trim() || product.unit,
@@ -166,6 +170,7 @@ function ProductEditorRow({ product, userUid, cloudinary }: ProductRowProps) {
         await deleteProductCatalogItem(product.id);
       } else {
         await upsertProductCatalogItem(product.id, userUid, {
+          marketId,
           name: name.trim() || product.name,
           category,
           unit: unit.trim() || product.unit,
@@ -419,6 +424,7 @@ function ProductEditorRow({ product, userUid, cloudinary }: ProductRowProps) {
 
 export function AdminCatalogManager({
   userUid,
+  marketId,
   products,
   storefrontConfig,
 }: AdminCatalogManagerProps) {
@@ -518,6 +524,7 @@ export function AdminCatalogManager({
     setIsNewSaving(true);
     try {
       await upsertProductCatalogItem(id, userUid, {
+        marketId,
         name: trimmedName,
         category: newCategory,
         unit: newUnit.trim(),
@@ -809,6 +816,7 @@ export function AdminCatalogManager({
                   key={product.id}
                   product={product}
                   userUid={userUid}
+                  marketId={marketId}
                   cloudinary={{ cloudName, uploadPreset }}
                 />
               ))}

@@ -17,7 +17,25 @@ export interface User {
   emailVerified: boolean;
 }
 
+export interface AdminAccess {
+  uid: string;
+  email: string;
+  role: 'super_admin' | 'market_admin';
+  marketIds: string[];
+  canManageProducts: boolean;
+  canManageOrders: boolean;
+  canManageCameras: boolean;
+}
+
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'ojimbaejike@gmail.com';
+
+export const SUPER_ADMIN_ACCESS: Omit<AdminAccess, 'uid' | 'email'> = {
+  role: 'super_admin',
+  marketIds: [],
+  canManageProducts: true,
+  canManageOrders: true,
+  canManageCameras: true,
+};
 
 function toUser(user: FirebaseUser): User {
   return { uid: user.uid, email: user.email || '', displayName: user.displayName, emailVerified: user.emailVerified };
@@ -63,11 +81,30 @@ export function subscribeAuth(callback: (user: User | null) => void): () => void
   return onAuthStateChanged(auth, (firebaseUser) => callback(firebaseUser ? toUser(firebaseUser) : null));
 }
 
-export async function checkIsAdminUser(): Promise<boolean> {
+export async function getAdminAccess(): Promise<AdminAccess | null> {
   const user = auth.currentUser;
-  if (!user) return false;
-  if (user.emailVerified && user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) return true;
-  try { return (await getDoc(doc(db, 'adminGrants', user.uid))).exists(); } catch { return false; }
+  if (!user) return null;
+  if (user.emailVerified && user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) {
+    return { uid: user.uid, email: user.email, ...SUPER_ADMIN_ACCESS };
+  }
+  try {
+    const snapshot = await getDoc(doc(db, 'adminGrants', user.uid));
+    if (!snapshot.exists()) return null;
+    const data = snapshot.data();
+    return {
+      uid: user.uid,
+      email: user.email || String(data.email || ''),
+      role: data.role === 'super_admin' ? 'super_admin' : 'market_admin',
+      marketIds: Array.isArray(data.marketIds) ? data.marketIds.filter((id): id is string => typeof id === 'string') : [],
+      canManageProducts: data.canManageProducts === true,
+      canManageOrders: data.canManageOrders === true,
+      canManageCameras: data.canManageCameras === true,
+    };
+  } catch { return null; }
+}
+
+export async function checkIsAdminUser(): Promise<boolean> {
+  return Boolean(await getAdminAccess());
 }
 
 export async function testApiConnection(): Promise<boolean> {

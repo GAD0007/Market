@@ -43,6 +43,7 @@ interface UnifiedTrackableOrder {
   districtId?: string;
   districtName: string;
   assignedBike: string;
+  deliveryMethod?: 'bike' | 'bus';
   assignedShopperName: string;
   address: string;
   scheduleType: 'Same-Day Dispatch' | 'Scheduled Delivery';
@@ -169,6 +170,7 @@ export function OrderTracking({
       districtId: order.districtId,
       districtName: order.districtName,
       assignedBike: order.assignedBike,
+      deliveryMethod: order.deliveryMethod || 'bike',
       assignedShopperName: order.assignedShopperName,
       address: order.address,
       scheduleType: order.scheduleType,
@@ -210,6 +212,7 @@ export function OrderTracking({
         phone: rec.phone,
         districtName: rec.districtName,
         assignedBike: rec.assignedBike,
+        deliveryMethod: rec.deliveryMethod || 'bike',
         assignedShopperName: 'Apo Desk (Local Receipt)',
         address: rec.address,
         scheduleType: rec.scheduleType,

@@ -10,3 +10,17 @@ export const DISTRICT_SERVICE_CHARGES: Record<string, number> = {
   wuse: 6500, 'utako-jabi': 7500, maitama: 8500, lugbe: 9500,
   gwarinpa: 10500, kubwa: 12500,
 };
+
+// Update these values when your final bus delivery rates are confirmed.
+export const BUS_DELIVERY_CHARGES: Record<string, number> = {
+  'apo-gudu': 1500, lokogoma: 2500, garki: 3500, 'asokoro-guzape': 4500,
+  wuse: 5500, 'utako-jabi': 6500, maitama: 7500, lugbe: 8500,
+  gwarinpa: 9500, kubwa: 10500,
+};
+
+export type DeliveryMethod = 'bike' | 'bus';
+
+export const DELIVERY_CHARGES: Record<DeliveryMethod, Record<string, number>> = {
+  bike: DISTRICT_SERVICE_CHARGES,
+  bus: BUS_DELIVERY_CHARGES,
+};

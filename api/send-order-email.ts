@@ -21,8 +21,19 @@ interface OrderEmailRecord {
   phone: string;
   districtName: string;
   assignedBike: string;
+  deliveryMethod?: 'bike' | 'bus';
   address: string;
   totalNgn: number;
+  subtotalNgn?: number;
+  serviceChargeNgn?: number;
+  serverTotalNgn?: number;
+  items?: Array<{
+    name?: string;
+    unit?: string;
+    quantity?: number;
+    priceNgn?: number;
+    details?: string;
+  }>;
   status: string;
   cancelledByUid?: string;
 }
@@ -63,6 +74,31 @@ const CUSTOMER_STATUS_EMAILS: Partial<
 
 function isOrderId(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
+
+function naira(value: unknown) {
+  return `NGN ${typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('en-NG') : '0'}`;
+}
+
+function orderItemLines(order: OrderEmailRecord) {
+  if (!Array.isArray(order.items) || order.items.length === 0) return ['No item details were recorded.'];
+  return order.items.map((item) => {
+    const quantity = typeof item.quantity === 'number' ? item.quantity : 0;
+    const unit = item.unit || 'unit';
+    const lineTotal = (item.priceNgn || 0) * quantity;
+    return `- ${quantity}x ${item.name || 'Unnamed item'} (${unit}) — ${naira(lineTotal)}${item.details ? ` — Note: ${item.details}` : ''}`;
+  });
+}
+
+function orderSummaryLines(order: OrderEmailRecord) {
+  return [
+    'ITEMS:',
+    ...orderItemLines(order),
+    '',
+    `Subtotal: ${naira(order.subtotalNgn)}`,
+    `Delivery / service charge: ${naira(order.serviceChargeNgn)}`,
+    `Total: ${naira(order.totalNgn ?? order.serverTotalNgn)}`,
+  ];
 }
 
 export default async function handler(request: VercelRequest, response: VercelResponse) {
@@ -143,6 +179,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
               `Your MarketMadeEasyAbj order ${orderCode} ${currentEvent.message}.`,
               `Current status: ${order.status.replace(/_/g, ' ')}.`,
               `Delivery area: ${order.districtName}.`,
+              `Delivery method: ${order.deliveryMethod === 'bus' ? 'Bus' : 'Bike'}.`,
+              `Delivery address: ${order.address}.`,
+              '',
+              ...orderSummaryLines(order),
               '',
               'Thank you for shopping with MarketMadeEasyAbj.',
             ].join('\n');
@@ -157,14 +197,14 @@ export default async function handler(request: VercelRequest, response: VercelRe
       );
     }
 
-    const shouldNotifyAdmin =
-      order.status === 'cancelled' && customerInitiatedCancellation;
+    const shouldNotifyAdmin = Boolean(currentEvent) || (order.status === 'cancelled' && customerInitiatedCancellation);
     if (shouldNotifyAdmin) {
-      const event = 'customer_cancelled';
+      const event = order.status === 'cancelled' ? 'customer_cancelled' : `admin_${currentEvent?.event || 'order_update'}`;
       const orderCode =
         typeof order.orderCode === 'string' ? order.orderCode : orderId;
-      const subject =
-        `Customer cancelled order ${orderCode}`;
+      const subject = order.status === 'cancelled'
+        ? `Customer cancelled order ${orderCode}`
+        : `Order ${orderCode} ${currentEvent?.subject || 'updated'}`;
       const total =
         typeof order.totalNgn === 'number' && Number.isFinite(order.totalNgn)
           ? `NGN ${order.totalNgn.toLocaleString('en-NG')}`
@@ -179,12 +219,19 @@ export default async function handler(request: VercelRequest, response: VercelRe
           prepareMessage: async () => {
             const adminUrl = adminConsoleUrl();
             const text = [
-              `${order.customerName} cancelled their order.`,
+              order.status === 'cancelled'
+                ? `${order.customerName} cancelled their order.`
+                : `Order ${orderCode} has been updated.`,
               `Order: ${orderCode}`,
+              `Customer: ${order.customerName}`,
               `Phone: ${order.phone}`,
               `Area: ${order.districtName}`,
+              `Address: ${order.address}`,
               `Bike: ${order.assignedBike}`,
+              `Delivery method: ${order.deliveryMethod === 'bus' ? 'Bus' : 'Bike'}`,
               `Total: ${total}`,
+              '',
+              ...orderSummaryLines(order),
               '',
               `Open the Admin Console: ${adminUrl}`,
             ].join('\n');
