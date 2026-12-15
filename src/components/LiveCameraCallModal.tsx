@@ -32,6 +32,7 @@ export function LiveCameraCallModal({
   const remoteMediaRef = useRef<HTMLDivElement | null>(null);
   const roomRef = useRef<Room | null>(null);
   const [connection, setConnection] = useState<'connecting' | 'connected' | 'failed'>('connecting');
+  const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [isMicEnabled, setIsMicEnabled] = useState(mode === 'shopper');
@@ -64,7 +65,10 @@ export function LiveCameraCallModal({
         remoteMediaRef.current?.appendChild(element);
       });
     };
-    const handleTrackSubscribed = (track: any) => attachRemoteTrack(track);
+    const handleTrackSubscribed = (track: any) => {
+      attachRemoteTrack(track);
+      if (mode === 'customer' && track.kind === 'video') setHasRemoteVideo(true);
+    };
     const handleDataReceived = (payload: Uint8Array, participant?: { identity?: string; name?: string }) => {
       try {
         const decoded = JSON.parse(new TextDecoder().decode(payload)) as { type?: string; text?: string; sender?: string };
@@ -81,7 +85,11 @@ export function LiveCameraCallModal({
       }
     };
     room.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
-    room.on(RoomEvent.TrackUnsubscribed, (track: any) => track.detach());
+    const handleTrackUnsubscribed = (track: any) => {
+      track.detach();
+      if (mode === 'customer' && track.kind === 'video') setHasRemoteVideo(false);
+    };
+    room.on(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
     room.on(RoomEvent.DataReceived, handleDataReceived);
 
     (async () => {
@@ -90,7 +98,10 @@ export function LiveCameraCallModal({
         await room.connect(serverUrl, participantToken);
         if (disposed) return;
         room.remoteParticipants.forEach((participant) => participant.trackPublications.forEach((publication) => {
-          if (publication.isSubscribed && publication.track) attachRemoteTrack(publication.track);
+          if (publication.isSubscribed && publication.track) {
+            attachRemoteTrack(publication.track);
+            if (mode === 'customer' && publication.kind === 'video') setHasRemoteVideo(true);
+          }
         }));
         if (mode === 'shopper') {
           await room.localParticipant.setCameraEnabled(true, { facingMode: 'environment' });
@@ -114,7 +125,9 @@ export function LiveCameraCallModal({
           notifyVideoRequestEmailBestEffort(callIdRef.current);
         }
         setConnection('connected');
-        setNotice(mode === 'shopper' ? 'You are live. Customers can now join this market camera.' : 'Connected to the live market camera.');
+        setNotice(mode === 'shopper'
+          ? 'You are live. Customers can now join this market camera.'
+          : 'Connected to the live market room. Waiting for the shopper to answer…');
       } catch (error) {
         if (disposed) return;
         setConnection('failed');
@@ -127,6 +140,7 @@ export function LiveCameraCallModal({
       if (callIdRef.current) updateVideoCall(callIdRef.current, { status: 'ended' }).catch(() => {});
       if (incomingCall && mode === 'shopper') updateVideoCall(incomingCall.id, { status: 'ended' }).catch(() => {});
       room.off(RoomEvent.TrackSubscribed, handleTrackSubscribed);
+      room.off(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
       room.off(RoomEvent.DataReceived, handleDataReceived);
       room.disconnect();
       roomRef.current = null;
@@ -172,6 +186,7 @@ export function LiveCameraCallModal({
   }
   const featured = products.filter((product) => currentSession.featuredProductIds.includes(product.id));
   const availableToAdd = products.filter((product) => !currentSession.featuredProductIds.includes(product.id));
+  const videoReady = mode === 'shopper' || hasRemoteVideo;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-[1px]" role="dialog" aria-modal="true">
@@ -185,8 +200,9 @@ export function LiveCameraCallModal({
             <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-[#14221B] text-white">
               {mode === 'shopper' ? <video ref={localVideoRef} autoPlay playsInline muted className="h-full w-full object-cover" /> : <div ref={remoteMediaRef} className="h-full w-full" />}
               {connection !== 'connected' && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#14221B]/85 text-center text-sm"><CameraOff className="h-12 w-12 text-white/60" />{connection === 'connecting' ? <><LoaderCircle className="h-5 w-5 animate-spin" />Connecting to LiveKit…</> : 'Live video is unavailable'}</div>}
+              {mode === 'customer' && connection === 'connected' && !hasRemoteVideo && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#14221B]/85 px-6 text-center text-sm"><LoaderCircle className="h-7 w-7 animate-spin text-white/70" />Waiting for the shopper to answer and turn on the camera…</div>}
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3"><span className={`inline-flex items-center gap-2 text-xs font-semibold ${connection === 'connected' ? 'text-[#15803D]' : 'text-[#71717A]'}`}><span className={`h-2 w-2 rounded-full ${connection === 'connected' ? 'bg-[#15803D]' : 'bg-[#A8A29E]'}`} />{connection === 'connected' ? (mode === 'shopper' ? 'Live now' : 'Live camera connected') : 'Not connected'}</span>{connection === 'connected' && <button type="button" onClick={toggleMicrophone} className="inline-flex items-center gap-1.5 rounded-full border border-[#D6D3D1] px-3 py-1.5 text-xs font-semibold text-[#14221B]">{isMicEnabled ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />}{isMicEnabled ? 'Mute microphone' : 'Talk to shopper'}</button>}<a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-xs font-semibold text-[#15803D] hover:underline"><MessageCircle className="h-4 w-4" /> WhatsApp backup ({whatsappDisplay})</a></div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3"><span className={`inline-flex items-center gap-2 text-xs font-semibold ${videoReady ? 'text-[#15803D]' : 'text-[#A16207]'}`}><span className={`h-2 w-2 rounded-full ${videoReady ? 'bg-[#15803D]' : 'bg-[#D97706]'}`} />{connection !== 'connected' ? 'Not connected' : videoReady ? (mode === 'shopper' ? 'Live now' : 'Live camera connected') : 'Waiting for shopper'}</span>{connection === 'connected' && <button type="button" onClick={toggleMicrophone} className="inline-flex items-center gap-1.5 rounded-full border border-[#D6D3D1] px-3 py-1.5 text-xs font-semibold text-[#14221B]">{isMicEnabled ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />}{isMicEnabled ? 'Mute microphone' : 'Talk to shopper'}</button>}<a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-xs font-semibold text-[#15803D] hover:underline"><MessageCircle className="h-4 w-4" /> WhatsApp backup ({whatsappDisplay})</a></div>
             {notice && <p className="mt-3 rounded-lg bg-[#F4F4F0] p-3 text-xs text-[#52525B]">{notice}</p>}
             <div className="mt-5 rounded-xl border border-[#E7E5E4] bg-[#FAFAF8] p-3">
               <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-[#14221B]">Chat with shopper</h3><span className="text-[11px] text-[#71717A]">Only during this call</span></div>

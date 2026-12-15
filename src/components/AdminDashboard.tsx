@@ -271,7 +271,10 @@ export function AdminDashboard({
   const scopedShoppers = useMemo(() => shoppers.filter((shopper) => !selectedMarketId || shopper.marketId === selectedMarketId), [shoppers, selectedMarketId]);
   const scopedCameras = useMemo(() => cameraSessions.filter((session) => !selectedMarketId || session.marketId === selectedMarketId), [cameraSessions, selectedMarketId]);
   const scopedVideos = useMemo(() => marketVideos.filter((video) => !selectedMarketId || video.marketId === selectedMarketId), [marketVideos, selectedMarketId]);
-  const scopedCalls = useMemo(() => videoCalls.filter((call) => !selectedMarketId || cameraSessions.find((session) => session.id === call.sessionId)?.marketId === selectedMarketId), [videoCalls, cameraSessions, selectedMarketId]);
+  // Incoming calls must remain visible even when the admin is viewing a different
+  // market in the dashboard. The call itself carries the session/market context,
+  // and hiding it here makes a valid customer request look as if it was never made.
+  const scopedCalls = useMemo(() => videoCalls, [videoCalls]);
   const filteredOrders = useMemo(() => {
     const scoped = orders.filter((order) => !selectedMarketId || order.marketId === selectedMarketId);
     if (orderFilter === 'all') return scoped;
@@ -486,6 +489,7 @@ export function AdminDashboard({
 
     const createdSession: CameraSession = {
       id: newSessionId,
+      marketId: selectedMarketId,
       shopperId: shopper.id,
       shopperName: shopper.name,
       shopperRole: shopper.roleLabel,
@@ -966,8 +970,7 @@ export function AdminDashboard({
               ) : (
                 <div className="mt-4 space-y-3">
                   {ringingCalls.map((call) => {
-                    const matchedSession =
-                      cameraSessions.find((s) => s.id === call.sessionId) || cameraSessions[0];
+                    const matchedSession = cameraSessions.find((s) => s.id === call.sessionId);
                     return (
                       <div
                         key={call.id}
