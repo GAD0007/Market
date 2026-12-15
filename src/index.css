@@ -473,7 +473,7 @@
 }
 
 /* MMEA modern commerce design system — consumer storefront only. */
-:root{--mm-green:#075c25;--mm-deep:#03421c;--mm-orange:#ff8000;--mm-leaf:#eaf4e8;--mm-ivory:#f9f8f3;--mm-ink:#19251c;--mm-line:#e3e9e0;--mm-muted:#69746a}
+:root{--mm-green:#075c25;--mm-deep:#03421c;--mm-orange:#ff8000;--mm-leaf:#eaf4e8;--mm-ivory:#f9f8f3;--mm-ink:#19251c;--mm-line:#e3e9e0;--mm-muted:#4f5a51}
 .mm-app{background:white;overflow-x:clip;font-family:Manrope,system-ui,sans-serif}
 .mm-shell{max-width:1280px;margin:0 auto;padding-inline:32px}
 .mm-app [id]{scroll-margin-top:90px}
@@ -503,3 +503,8 @@
 .mm-app [role="dialog"]:not([aria-label]){z-index:80}
 .mm-app main.pt-\[68px\]{padding-top:80px}
 @media(max-width:640px){.mm-app main.pt-\[68px\]{padding-top:108px}}
+
+/* Improve contrast for secondary and muted text across the storefront. */
+.mm-app .text-\[\#71717A\]{color:#52525b!important}
+.mm-app .text-\[\#52525B\]{color:#3f3f46!important}
+.mm-app .text-\[\#57534E\]{color:#4f4a43!important}

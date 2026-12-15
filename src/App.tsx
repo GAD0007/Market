@@ -372,17 +372,12 @@ export default function App() {
               onOpenBag={() => setIsBagOpen(true)}
               onJumpToCatalog={handleJumpToCatalog}
               onJumpToCameras={() => handleNavigateView('storefront', 'cameras')}
+              onOpenMarketVideos={() => handleNavigateView('videos')}
+              availableShoppers={liveCameraSessions.filter(session => session.status === 'live').length}
+              marketVideos={marketVideos}
+              isLoadingVideos={isLoadingVideos}
               whatsappNumber={whatsappNumber}
               whatsappDisplay={whatsappDisplay}
-            />
-
-            <MarketCatalog
-              products={visibleProducts}
-              quantities={quantities}
-              onUpdateQuantity={handleUpdateQuantity}
-              onAddCustomItem={handleAddCustomItem}
-              customItemsCount={customItems.length}
-              onOpenBag={() => setIsBagOpen(true)}
             />
 
             <LiveMarketCameras
@@ -403,6 +398,15 @@ export default function App() {
               whatsappNumber={whatsappNumber}
               whatsappDisplay={whatsappDisplay}
               variant="storefront"
+            />
+
+            <MarketCatalog
+              products={visibleProducts}
+              quantities={quantities}
+              onUpdateQuantity={handleUpdateQuantity}
+              onAddCustomItem={handleAddCustomItem}
+              customItemsCount={customItems.length}
+              onOpenBag={() => setIsBagOpen(true)}
             />
 
             <CoverageAndFees
