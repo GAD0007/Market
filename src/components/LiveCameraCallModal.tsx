@@ -61,7 +61,13 @@ export function LiveCameraCallModal({
       const attached = track.attach();
       const elements = Array.isArray(attached) ? attached : [attached];
       elements.forEach((element: HTMLMediaElement) => {
-        element.className = 'h-full w-full object-cover';
+        // Shopper mode mainly needs the customer's audio. Keep audio mounted
+        // and playable without covering the shopper's local camera preview.
+        element.className = track.kind === 'audio'
+          ? 'pointer-events-none absolute h-px w-px opacity-0'
+          : 'h-full w-full object-cover';
+        element.autoplay = true;
+        (element as HTMLVideoElement).playsInline = true;
         remoteMediaRef.current?.appendChild(element);
       });
     };
@@ -198,7 +204,8 @@ export function LiveCameraCallModal({
         <div className="grid gap-5 p-5 lg:grid-cols-[1.35fr_1fr]">
           <section>
             <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-[#14221B] text-white">
-              {mode === 'shopper' ? <video ref={localVideoRef} autoPlay playsInline muted className="h-full w-full object-cover" /> : <div ref={remoteMediaRef} className="h-full w-full" />}
+              {mode === 'shopper' && <video ref={localVideoRef} autoPlay playsInline muted className="h-full w-full object-cover" />}
+              <div ref={remoteMediaRef} className={mode === 'shopper' ? 'pointer-events-none absolute inset-0' : 'h-full w-full'} />
               {connection !== 'connected' && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#14221B]/85 text-center text-sm"><CameraOff className="h-12 w-12 text-white/60" />{connection === 'connecting' ? <><LoaderCircle className="h-5 w-5 animate-spin" />Connecting to LiveKit…</> : 'Live video is unavailable'}</div>}
               {mode === 'customer' && connection === 'connected' && !hasRemoteVideo && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#14221B]/85 px-6 text-center text-sm"><LoaderCircle className="h-7 w-7 animate-spin text-white/70" />Waiting for the shopper to answer and turn on the camera…</div>}
             </div>
