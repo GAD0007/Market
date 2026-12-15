@@ -372,10 +372,6 @@ export default function App() {
               onOpenBag={() => setIsBagOpen(true)}
               onJumpToCatalog={handleJumpToCatalog}
               onJumpToCameras={() => handleNavigateView('storefront', 'cameras')}
-              onOpenMarketVideos={() => handleNavigateView('videos')}
-              availableShoppers={liveCameraSessions.filter(session => session.status === 'live').length}
-              marketVideos={marketVideos}
-              isLoadingVideos={isLoadingVideos}
               whatsappNumber={whatsappNumber}
               whatsappDisplay={whatsappDisplay}
             />

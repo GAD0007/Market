@@ -504,7 +504,25 @@
 .mm-app main.pt-\[68px\]{padding-top:80px}
 @media(max-width:640px){.mm-app main.pt-\[68px\]{padding-top:108px}}
 
+/* Make the hero actions read clearly as interactive controls. */
+.mm-hero-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0 8px}
+.mm-hero-actions .mm-hero-cta{margin:0;cursor:pointer}
+.mm-hero-video-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:11px 14px;border:2px solid #d6e9d4;border-radius:10px;background:#075c25;color:#fff;font-size:14px;font-weight:850;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.mm-hero-video-cta:hover{background:#15803d;border-color:#fff;transform:translateY(-1px)}
+.mm-hero-video-cta:focus-visible,.mm-hero-copy>a:focus-visible,.mm-hero-cta:focus-visible{outline:3px solid #ffb84d;outline-offset:3px}
+.mm-hero-copy>a[href^="https://wa.me/"]{display:inline-flex;align-items:center;gap:7px;min-height:42px;margin-top:8px;padding:9px 13px;border:1px solid #8bd19a;border-radius:10px;background:#075c25;color:#fff;font-size:12px;font-weight:800;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.mm-hero-copy>a[href^="https://wa.me/"]:hover{background:#15803d;border-color:#fff;transform:translateY(-1px)}
+@media(max-width:640px){.mm-hero-actions{align-items:stretch;flex-direction:column;gap:7px;margin:15px 0 8px}.mm-hero-actions .mm-hero-cta,.mm-hero-video-cta{width:100%;justify-content:flex-start;min-height:42px;font-size:12px}.mm-hero-copy>a[href^="https://wa.me/"]{margin-top:6px;font-size:10px}}
+
 /* Improve contrast for secondary and muted text across the storefront. */
 .mm-app .text-\[\#71717A\]{color:#52525b!important}
 .mm-app .text-\[\#52525B\]{color:#3f3f46!important}
 .mm-app .text-\[\#57534E\]{color:#4f4a43!important}
+.mm-market-grid{align-items:stretch}
+.mm-market-card{display:flex;flex-direction:column}
+.mm-market-trigger{flex:1}
+.mm-market-live-link{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%;padding:10px 13px 11px;border-top:1px solid var(--mm-line);background:#fff;color:var(--mm-green);font-size:12px;font-weight:850;text-align:left;cursor:pointer;transition:background .15s,color .15s}
+.mm-market-live-link svg:last-child{margin-left:auto;transition:transform .15s}
+.mm-market-live-link:hover{background:var(--mm-leaf);color:var(--mm-deep)}
+.mm-market-live-link:hover svg:last-child{transform:translateX(3px)}
+.mm-market-live-link:focus-visible{outline:3px solid #ffb84d;outline-offset:-3px}
